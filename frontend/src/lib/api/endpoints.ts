@@ -1,0 +1,20 @@
+export const ENDPOINTS = {
+  health: '/health',
+  dashboardOverview: '/dashboard/overview',
+  products: '/products',
+  productDetail: (productId: string) => `/products/${productId}`,
+  productReferenceImages: (productId: string) => `/products/${productId}/reference-images`,
+  productReferenceImageDetail: (productId: string, imageId: string) =>
+    `/products/${productId}/reference-images/${imageId}`,
+  batches: '/batches',
+  batchDetail: (batchId: string) => `/batches/${batchId}`,
+  inspections: '/inspections',
+  inspectionDetail: (inspectionId: string) => `/inspections/${inspectionId}`,
+  inspectionReview: (inspectionId: string) => `/inspections/${inspectionId}/review`,
+  inspectionRootCause: (inspectionId: string) => `/inspections/${inspectionId}/root-cause`,
+  analyticsDefects: '/analytics/defects',
+  analyticsPredictiveQuality: '/analytics/predictive-quality',
+  reports: '/reports',
+  reportDetail: (reportId: string) => `/reports/${reportId}`,
+  settingsQualityRules: '/settings/quality-rules',
+} as const;
