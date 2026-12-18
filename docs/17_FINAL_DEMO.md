@@ -1,6 +1,6 @@
 # 17 — Final Technical Demo Script
 
-> **Ownership**: Shared (`All 3 Developers`)  
+> **Ownership**: Shared (`Developer 1 — Shoaib Pathan` & `Developer 2 — Frontend Developer`)  
 > **Important**: Everything below describes the **planned** technical demonstration workflow. Do not claim any step as working until verified end-to-end in `docs/13_TESTING.md`.
 
 ---
@@ -30,8 +30,7 @@
 
 ---
 
-## 3. Demo Division Among the 3 Developers
+## 3. Demo Division Among the 2 Developers
 
-- **Developer 3 (Frontend)**: Navigates the web UI, runs upload/camera capture, highlights overlays and report viewer.
-- **Developer 1 (AI/ML)**: Explains the dataset, defect detection/localization/classification model, and confidence/severity outputs.
-- **Developer 2 (Backend & DB)**: Explains the REST API pipeline, quality score (0–100) + PASS/FAIL logic, database persistence, and automated report generation.
+- **Developer 1 (Shoaib Pathan — Backend, DB & AI/ML Integration)**: Explains the REST API pipeline, quality score (0–100) + PASS/FAIL/MANUAL_REVIEW logic, database persistence, PDF report generation, and AI/ML integration pipeline (verified once tested).
+- **Developer 2 (Frontend Developer)**: Navigates the web UI, runs upload/camera capture, highlights overlays, history, and report viewer.

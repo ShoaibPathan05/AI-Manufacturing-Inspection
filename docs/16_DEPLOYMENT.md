@@ -1,6 +1,6 @@
 # 16 — Setup & Deployment Guide (`PROPOSED`)
 
-> **Ownership**: Shared (All 3 Developers)  
+> **Ownership**: Shared (`Developer 1 — Shoaib Pathan` & `Developer 2 — Frontend Developer`)  
 > **Status**: `PROPOSED` instructions (will be updated with exact verified commands once `ai-model/`, `backend/`, and `frontend/` are scaffolded)
 
 ---
@@ -29,7 +29,7 @@
 
 ---
 
-## 3. AI Model Setup (`Developer 1` — `PROPOSED`)
+## 3. AI Model Integration Setup (`Developer 1 — Shoaib Pathan` — `PROPOSED`, `Requires Verification`)
 
 ```powershell
 # Example planned workflow once ai-model/ is initialized:
@@ -42,7 +42,7 @@ pip install -r requirements.txt
 
 ---
 
-## 4. Backend Startup (`Developer 2` — `PROPOSED`)
+## 4. Backend Startup (`Developer 1 — Shoaib Pathan` — `PROPOSED`)
 
 ```powershell
 # Example planned workflow once backend/ is initialized (FastAPI option):
@@ -55,7 +55,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ---
 
-## 5. Frontend Startup (`Developer 3` — `PROPOSED`)
+## 5. Frontend Startup (`Developer 2 — Frontend Developer` — `PROPOSED`)
 
 ```powershell
 # Example planned workflow once frontend/ is initialized (Vite React option):

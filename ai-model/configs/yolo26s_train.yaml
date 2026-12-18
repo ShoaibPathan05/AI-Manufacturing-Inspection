@@ -1,0 +1,35 @@
+# Reproducible YOLO26s fine-tuning configuration (for Google Colab Free T4 GPU or CUDA host)
+# Licensing reminder: Ultralytics YOLO26s pretrained weights (`yolo26s.pt`) are AGPL-3.0 open source
+# (or require an Ultralytics Enterprise License for closed-source commercial deployment).
+
+model:
+  base_weights: yolo26s.pt
+  base_weights_url: https://huggingface.co/Ultralytics/YOLO26/resolve/main/yolo26s.pt
+  weights_license: "AGPL-3.0 (open-source/academic/hackathon) | Ultralytics Enterprise License (closed commercial)"
+  architecture: yolo26s
+  onnx_end2end_output_shape: "[1, 300, 6]"  # NMS-free [x1, y1, x2, y2, conf, class_id]
+
+training:
+  imgsz: 640
+  epochs: 50
+  batch: 16
+  patience: 15
+  optimizer: auto
+  lr0: 0.01
+  cos_lr: true
+  seed: 42
+  deterministic: true
+  workers: 2
+  cache: false
+  close_mosaic: 10
+
+export:
+  format: onnx
+  imgsz: 640
+  simplify: true
+  dynamic: false
+  opset: 17
+
+validation:
+  conf: 0.25
+  iou: 0.50

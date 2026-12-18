@@ -1,7 +1,7 @@
 # 09 — API Documentation (`PROPOSED`)
 
-> **Owner**: Developer 2 (Backend Developer 2 — Backend & Database)  
-> **Consumers**: Developer 3 (Frontend), Developer 1 (AI/ML payload alignment)  
+> **Owner**: Developer 1 — Shoaib Pathan (Backend & Database) *(Legacy draft superseded by [docs/shared/API_CONTRACT.md](shared/API_CONTRACT.md))*  
+> **Consumers**: Developer 2 (Frontend Developer), Developer 1 (AI/ML integration payload alignment)  
 > **Status**: `PROPOSED` (Not yet implemented)
 
 ---
@@ -16,13 +16,13 @@
 
 | Endpoint | Method | Purpose | Integration Owner | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `/api/health` | `GET` | Service, DB, and AI model readiness check | Dev 2 | `PROPOSED` |
-| `/api/inspect` | `POST` | Upload/capture image, run AI inspection, score, save & return result | Dev 2 + Dev 1 + Dev 3 | `PROPOSED` |
-| `/api/inspections` | `GET` | List inspection history with optional filters | Dev 2 + Dev 3 | `PROPOSED` |
-| `/api/inspections/{id}` | `GET` | Fetch full details for one inspection | Dev 2 + Dev 3 | `PROPOSED` |
-| `/api/dashboard/summary` | `GET` | Aggregate KPIs (total, pass rate, fail count, defect breakdown) | Dev 2 + Dev 3 | `PROPOSED` |
-| `/api/reports/{inspection_id}` | `GET` | Fetch structured inspection report JSON | Dev 2 + Dev 3 | `PROPOSED` |
-| `/api/reports/{inspection_id}/download` | `GET` | Download generated report file (PDF/HTML) | Dev 2 + Dev 3 | `PROPOSED` |
+| `/api/health` | `GET` | Service, DB, and AI model readiness check | Dev 1 (Shoaib) | `PROPOSED` |
+| `/api/inspect` | `POST` | Upload/capture image, run AI inspection, score, save & return result | Dev 1 (Shoaib) + Dev 2 (Frontend) | `PROPOSED` |
+| `/api/inspections` | `GET` | List inspection history with optional filters | Dev 1 (Shoaib) + Dev 2 (Frontend) | `PROPOSED` |
+| `/api/inspections/{id}` | `GET` | Fetch full details for one inspection | Dev 1 (Shoaib) + Dev 2 (Frontend) | `PROPOSED` |
+| `/api/dashboard/summary` | `GET` | Aggregate KPIs (total, pass rate, fail count, defect breakdown) | Dev 1 (Shoaib) + Dev 2 (Frontend) | `PROPOSED` |
+| `/api/reports/{inspection_id}` | `GET` | Fetch structured inspection report JSON | Dev 1 (Shoaib) + Dev 2 (Frontend) | `PROPOSED` |
+| `/api/reports/{inspection_id}/download` | `GET` | Download generated report file (PDF/HTML) | Dev 1 (Shoaib) + Dev 2 (Frontend) | `PROPOSED` |
 
 ---
 

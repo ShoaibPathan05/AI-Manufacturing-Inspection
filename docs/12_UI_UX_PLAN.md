@@ -1,6 +1,6 @@
 # 12 — UI / UX Plan
 
-> **Owner**: Developer 3 (Frontend Developer)  
+> **Owner**: Developer 2 (Frontend Developer) *(corrected from legacy Developer 3 numbering)*  
 > **Status**: `PLANNED` (UI not yet implemented)
 
 ---

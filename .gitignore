@@ -21,9 +21,25 @@ ENV/
 *.weights
 *.h5
 *.ckpt
+*.npz
+*.tar
+*.zip
+*.rar
 datasets/raw/
 datasets/processed/
 !datasets/README.md
+ai-model/datasets/raw/
+ai-model/datasets/yolo/
+ai-model/datasets/patchcore/
+!ai-model/datasets/yolo/README.md
+!ai-model/datasets/patchcore/README.md
+ai-model/weights/
+!ai-model/weights/.gitkeep
+ai-model/patchcore_artifacts/
+!ai-model/patchcore_artifacts/.gitkeep
+ai-model/manifests/*.json
+!ai-model/manifests/model_manifest.template.json
+!ai-model/manifests/dataset_inventory.json
 
 # Local Uploads & Generated Reports
 backend/uploads/

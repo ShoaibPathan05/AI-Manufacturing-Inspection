@@ -1,0 +1,16 @@
+# Isolated GPU/Training dependencies for ai-model/.venv or Google Colab / Kaggle GPU
+# Do NOT install directly over the FastAPI backend virtualenv without verifying numpy<2 compatibility
+# for older Anomalib/Ultralytics releases.
+
+-r requirements.txt
+
+# Recommended PyTorch + CV training stack (verify CUDA wheel URL for local NVIDIA GPU vs Colab):
+torch>=2.3.0,<2.7.0
+torchvision>=0.18.0,<0.22.0
+ultralytics>=8.3.0,<8.4.0
+anomalib>=1.1.0,<2.1.0
+timm>=1.0.0
+onnx>=1.16.0
+onnxslim>=0.1.32
+albumentations>=1.4.0,<2.1.0
+pytest>=8.3.0

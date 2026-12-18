@@ -1,0 +1,190 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-18T20:45:07.161769+00:00",
+  "policy": "APPROVED_PUBLIC_DATASETS_ONLY",
+  "summary": {
+    "approved_downloaded_datasets": [
+      "visa",
+      "btad"
+    ],
+    "approved_blocked_datasets": [
+      "plastic_shampoo_bottle"
+    ],
+    "unapproved_datasets_downloaded": [],
+    "raw_images_total_downloaded": 13361,
+    "prepared_patchcore_images": 7556,
+    "prepared_yolo_images": 926
+  },
+  "datasets": {
+    "visa": {
+      "dataset_key": "visa",
+      "product_family": "electronic_pcbs",
+      "prepared_dirs": [
+        "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\patchcore\\visa_pcb1__top_down",
+        "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\patchcore\\visa_pcb2__top_down",
+        "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\patchcore\\visa_pcb3__top_down",
+        "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\patchcore\\visa_pcb4__top_down",
+        "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\patchcore\\visa_capsules__top_down",
+        "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\yolo\\visa_pcb_v1"
+      ],
+      "total_valid_images": 5016,
+      "corrupt_images_skipped": 0,
+      "yolo_images_by_split": {
+        "train": 839,
+        "val": 34,
+        "test": 53
+      },
+      "yolo_boxes_by_split": {
+        "train": 818,
+        "val": 46,
+        "test": 68
+      },
+      "patchcore_profiles": {
+        "visa_pcb1": {
+          "train_good": 703,
+          "validation_good": 145,
+          "validation_defect": 50,
+          "test_good": 148,
+          "test_defect": 49,
+          "valid": 1
+        },
+        "visa_pcb2": {
+          "train_good": 701,
+          "validation_good": 147,
+          "validation_defect": 48,
+          "test_good": 147,
+          "test_defect": 49,
+          "valid": 1
+        },
+        "visa_pcb3": {
+          "train_good": 704,
+          "validation_good": 105,
+          "validation_defect": 46,
+          "test_good": 127,
+          "test_defect": 41,
+          "valid": 1
+        },
+        "visa_pcb4": {
+          "train_good": 704,
+          "validation_good": 151,
+          "validation_defect": 49,
+          "test_good": 150,
+          "test_defect": 50,
+          "valid": 1
+        },
+        "visa_capsules": {
+          "train_good": 421,
+          "validation_good": 90,
+          "validation_defect": 50,
+          "test_good": 91,
+          "test_defect": 50,
+          "valid": 1
+        }
+      },
+      "attribution_file": "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\yolo\\visa_pcb_v1\\ATTRIBUTION_AND_LICENSE.txt",
+      "validation_passed": true,
+      "notes": [
+        "Prepared from verified VisA archive (1,929,840,640 bytes; SHA-256 2eb8690c803ab37de0324772964100169ec8ba1fa3f7e94291c9ca673f40f362).",
+        "Capsules PatchCore profile is PROXY_ONLY for plastic_products and bottles_packaging; not a target-SKU accuracy claim.",
+        "VisA-derived YOLO boxes exist for validation/training feasibility only; no custom YOLO fine-tuning was performed.",
+        "YOLO derived dataset revalidated after cross-split near-duplicate pruning (dHash Hamming <= 4): removed={'train': 0, 'val': 138, 'test': 121}; counts={'train': 839, 'val': 34, 'test': 53}; boxes={'train': 818, 'val': 46, 'test': 68}; errors=0."
+      ],
+      "yolo_near_duplicate_pairs_after_pruning": 0,
+      "yolo_validation_errors_after_pruning": [],
+      "pruned_cross_split_near_duplicates": {
+        "train": 0,
+        "val": 138,
+        "test": 121
+      },
+      "raw_archive": {
+        "filename": "VisA_20220922.tar",
+        "relative_path": "datasets/raw/VisA_20220922.tar",
+        "size_bytes": 1929840640,
+        "sha256": "2eb8690c803ab37de0324772964100169ec8ba1fa3f7e94291c9ca673f40f362",
+        "tar_entries": 12122,
+        "extracted_root": "datasets/raw/visa_extracted",
+        "extracted_files": 12037,
+        "raw_image_files_all_categories": 10821,
+        "license_name": "CC BY 4.0",
+        "source_url": "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar"
+      },
+      "prepared_images_total": 5942
+    },
+    "btad": {
+      "dataset_key": "btad",
+      "product_family": "plastic_products",
+      "prepared_dirs": [
+        "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\patchcore\\btad_01__top_down",
+        "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\patchcore\\btad_02__top_down",
+        "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\patchcore\\btad_03__top_down"
+      ],
+      "total_valid_images": 2540,
+      "corrupt_images_skipped": 0,
+      "yolo_images_by_split": {},
+      "yolo_boxes_by_split": {},
+      "patchcore_profiles": {
+        "btad_01__top_down": {
+          "train_good": 400,
+          "validation_good": 10,
+          "validation_defect": 24,
+          "test_good": 11,
+          "test_defect": 25,
+          "valid": 1
+        },
+        "btad_02__top_down": {
+          "train_good": 399,
+          "validation_good": 15,
+          "validation_defect": 100,
+          "test_good": 15,
+          "test_defect": 100,
+          "valid": 1
+        },
+        "btad_03__top_down": {
+          "train_good": 1000,
+          "validation_good": 200,
+          "validation_defect": 20,
+          "test_good": 200,
+          "test_defect": 21,
+          "valid": 1
+        }
+      },
+      "attribution_file": "C:\\Users\\Shoaib Pathan\\.gemini\\antigravity\\scratch\\AI-Manufacturing-Inspection\\ai-model\\datasets\\patchcore\\ATTRIBUTION_AND_LICENSE.txt",
+      "validation_passed": true,
+      "notes": [
+        "BTAD products 01, 02, 03 isolated strictly into separate PatchCore directories (PROXY_ONLY for plastic_products).",
+        "YOLO training skipped for BTAD: industrial anomaly masks lack domain defect class labels (never invent boxes from labels)."
+      ],
+      "raw_archive": {
+        "filename": "btad.zip",
+        "relative_path": "datasets/raw/btad.zip",
+        "size_bytes": 1229193337,
+        "sha256": "461c9387e515bfed41ecaae07c50cf6b10def647b36c9e31d239ab2736b10d2a",
+        "zip_entries": 2856,
+        "extracted_root": "datasets/raw/btad_extracted",
+        "extracted_files": 2831,
+        "raw_image_files_all_products": 2540,
+        "license_name": "CC BY-SA 4.0",
+        "source_url": "https://avires.dimi.uniud.it/papers/btad/btad.zip"
+      },
+      "prepared_images_total": 2540
+    },
+    "plastic_shampoo_bottle": {
+      "dataset_key": "plastic_shampoo_bottle",
+      "display_name": "Plastic Shampoo Bottle Surface Defects",
+      "product_family": "bottles_packaging",
+      "status": "BLOCKED_CLOUDFLARE_GATED_DOWNLOAD",
+      "source_url": "https://data.mendeley.com/datasets/kthmmbsh8t/1",
+      "doi": "10.17632/kthmmbsh8t.1",
+      "license_name": "CC BY 4.0",
+      "expected_sha256": "530f60bbc145c839b143542ec3793024792393067c87879d52e8f9c769f18506",
+      "local_archive_present": false,
+      "prepared_dirs": [],
+      "total_valid_images": 0,
+      "validation_passed": false,
+      "notes": [
+        "Mendeley file_downloaded endpoint is Cloudflare-gated in this environment; no archive downloaded and no synthetic substitution made.",
+        "Only browser/manual download and checksum verification against expected SHA-256 is allowed; pixel counts/annotation counts remain unverified."
+      ]
+    }
+  }
+}

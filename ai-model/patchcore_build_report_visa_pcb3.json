@@ -1,0 +1,43 @@
+{
+  "visa_pcb3": {
+    "model_id": "patchcore-visa-pcb3-top-down",
+    "model_version": "v1.0.0",
+    "artifact_path": "patchcore_artifacts/visa_pcb3/memory_bank.npz",
+    "artifact_checksum": "eed1ca28b9af760a5a5deb143c81ec09fde6d57f510c12e761472198263bd9cd",
+    "build_seconds": 197.6,
+    "status": "approved",
+    "dataset_version": "visa-v1-pcb3",
+    "product_families": [
+      "electronic_pcbs"
+    ],
+    "product_profiles": [
+      "visa_pcb3"
+    ],
+    "camera_views": [
+      "top_down"
+    ],
+    "calibrated_thresholds": {
+      "anomaly_threshold": 0.443843
+    },
+    "validation_metrics": {
+      "calibrated_on": "validation",
+      "calibrated_threshold": 0.443843,
+      "validation_f1": 0.6588,
+      "validation_precision": 0.7179,
+      "validation_recall": 0.6087,
+      "validation_fpr": 0.1048,
+      "test_total_images": 168,
+      "image_auroc": 0.7242,
+      "pixel_auroc": 0.9183,
+      "pro_score": 0.5879,
+      "image_precision": 0.4103,
+      "image_recall": 0.3902,
+      "image_f1": 0.4,
+      "false_positive_rate": 0.1811,
+      "false_negative_rate": 0.6098,
+      "mean_latency_ms": 2669.93,
+      "p95_latency_ms": 4057.54
+    },
+    "total_seconds": 1675.19
+  }
+}

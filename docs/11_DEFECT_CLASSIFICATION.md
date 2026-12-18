@@ -1,6 +1,6 @@
 # 11 — Defect Classification & Localization Specification
 
-> **Owner**: Developer 1 (Backend Developer 1 — AI/ML & Computer Vision)  
+> **Owner**: Developer 1 — Shoaib Pathan (AI/ML Integration Lead; *actual defect taxonomy & model behavior require later technical verification*)  
 > **Status**: `PROPOSED` Taxonomy
 
 ---
@@ -17,7 +17,7 @@ Our system targets common surface and structural manufacturing defects:
 | `hole` | **Hole / Pinhole** | Unintended puncture, void, perforation, or deep pit | High (Critical) |
 | `other` | **Other Surface Defect** | Stains, burrs, patches, corrosion, or surface anomalies not in the primary 4 classes | Low–Medium |
 
-> **IMPORTANT**: The actual defect classes supported at runtime depend strictly on the **final selected dataset and trained/pretrained model**. If a dataset uses different native class names (e.g., `crazing`, `pitted_surface`, `inclusion`), Developer 1 will maintain an explicit mapping table in `ai-model/` and update this document and Frontend label badges accordingly.
+> **IMPORTANT**: The actual defect classes supported at runtime depend strictly on the **final selected dataset and trained/pretrained model** *(requiring later technical verification)*. If a dataset uses different native class names (e.g., `crazing`, `pitted_surface`, `inclusion`), Developer 1 (Shoaib Pathan) will coordinate an explicit mapping table in `ai-model/` / `backend/app/integrations/ai_model/` and align Frontend (`Developer 2`) label badges accordingly.
 
 ---
 
@@ -32,7 +32,7 @@ Our system targets common surface and structural manufacturing defects:
 
 ## 3. Severity Mapping Rules (`PROPOSED`)
 
-To help Developer 2's Quality Score engine (`08_DATABASE_DESIGN.md` / `05_SYSTEM_ARCHITECTURE.md`) assign consistent penalties:
+To help the Quality Score engine (`backend/`, Developer 1 — Shoaib Pathan) assign consistent penalties:
 - **`high`**: Any `crack` or `hole` detection, OR any defect covering `area_ratio >= 0.05` (5% of image area).
 - **`medium`**: `scratch` or `dent` with moderate area (`0.005 <= area_ratio < 0.05`) and high confidence (`>= 0.50`).
 - **`low`**: Small/minor surface anomalies (`area_ratio < 0.005`) or `other` surface blemishes with lower severity impact.

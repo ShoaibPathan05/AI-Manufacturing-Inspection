@@ -1,0 +1,170 @@
+version: "1.0"
+default_yolo_input_size: [640, 640]
+default_patchcore_input_size: [256, 256]
+
+product_families:
+  metal_components:
+    display_name: "Metal Components & Sheets"
+    category_aliases:
+      - metal
+      - metal_sheet
+      - sheet_metal
+      - steel_plate
+      - metal_components
+      - stamping
+    compatible_defect_classes:
+      - scratch
+      - dent
+      - crack
+      - rust
+      - corrosion
+      - deformation
+      - hole
+      - stain
+      - surface_damage
+    default_critical_defect_types:
+      - crack
+      - hole
+      - structural_deformation
+    recommended_datasets:
+      - GC10-DET
+      - MPDD
+      - MVTec-AD/metal_nut
+      - MVTec-AD/screw
+    patchcore_isolation_policy: "strict_per_product_and_view"
+
+  automotive_parts:
+    display_name: "Automotive Parts"
+    category_aliases:
+      - automotive
+      - automotive_parts
+      - casing
+      - powertrain
+      - casting
+      - brake_part
+    compatible_defect_classes:
+      - scratch
+      - dent
+      - crack
+      - rust
+      - corrosion
+      - deformation
+      - hole
+      - missing_component
+      - surface_damage
+    default_critical_defect_types:
+      - crack
+      - hole
+      - missing_component
+      - deformation
+    recommended_datasets:
+      - AutoVI
+      - MPDD
+    patchcore_isolation_policy: "strict_per_product_and_view"
+
+  plastic_products:
+    display_name: "Plastic Products"
+    category_aliases:
+      - plastic
+      - plastic_products
+      - polymer
+      - molded_part
+    compatible_defect_classes:
+      - scratch
+      - dent
+      - crack
+      - deformation
+      - hole
+      - stain
+      - surface_damage
+      - packaging_defect
+    default_critical_defect_types:
+      - crack
+      - hole
+      - deformation
+    recommended_datasets:
+      - BTAD
+      - VisA/capsules
+      - MVTec-AD/toothbrush
+      - Mendo-Shampoo-Plastic-Bottle
+    patchcore_isolation_policy: "strict_per_product_and_view"
+
+  electronic_pcbs:
+    display_name: "Electronic Components & PCBs"
+    category_aliases:
+      - electronics
+      - pcb
+      - electronic_pcbs
+      - electronic_components
+      - circuit_board
+    compatible_defect_classes:
+      - scratch
+      - crack
+      - hole
+      - missing_component
+      - solder_defect
+      - corrosion
+      - stain
+      - surface_damage
+    default_critical_defect_types:
+      - missing_component
+      - solder_defect
+      - crack
+      - hole
+    recommended_datasets:
+      - VisA/pcb1-4
+      - DeepPCB
+      - MVTec-AD/transistor
+      - MVTec-AD/cable
+    patchcore_isolation_policy: "strict_per_product_and_view"
+
+  textile_fabric:
+    display_name: "Textile & Fabric"
+    category_aliases:
+      - textile
+      - fabric
+      - textile_fabric
+      - woven_fabric
+    compatible_defect_classes:
+      - tear
+      - hole
+      - stain
+      - deformation
+      - surface_damage
+      - scratch
+    default_critical_defect_types:
+      - tear
+      - hole
+    recommended_datasets:
+      - AITEX
+      - MVTec-AD/carpet
+      - MVTec-AD/leather
+    patchcore_isolation_policy: "strict_per_product_and_view"
+
+  bottles_packaging:
+    display_name: "Bottles & Packaging"
+    category_aliases:
+      - bottle
+      - bottles
+      - packaging
+      - bottles_packaging
+      - container
+    compatible_defect_classes:
+      - crack
+      - dent
+      - deformation
+      - hole
+      - stain
+      - tear
+      - missing_component
+      - packaging_defect
+      - surface_damage
+    default_critical_defect_types:
+      - crack
+      - hole
+      - packaging_defect
+    recommended_datasets:
+      - Mendo-Shampoo-Plastic-Bottle
+      - MVTec-AD/bottle
+      - VisA/capsules
+    patchcore_isolation_policy: "strict_per_product_and_view"

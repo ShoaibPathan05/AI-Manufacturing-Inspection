@@ -1,6 +1,6 @@
 # Frontend Development Progress
 
-- **Owner**: Developer 3 — Frontend Developer
+- **Owner**: Developer 2 — Frontend Developer *(corrected from legacy Developer 3 numbering)*
 - **Progress Status**: `NOT STARTED`
 
 ---
@@ -23,7 +23,7 @@ Track implementation progress of all UI pages, reusable components, camera/uploa
 | Defect Visualization Overlay (Canvas/SVG) | `PENDING` | — | — |
 | Inspection Results (Score + PASS/FAIL + Table) | `PENDING` | — | — |
 | Inspection History & Report Viewer | `PENDING` | — | — |
-| Live Backend API integration verified | `PENDING` | — | Depends on Developer 2 |
+| Live Backend API integration verified | `PENDING` | — | Depends on Developer 1 (Shoaib Pathan — Backend) |
 | Frontend tests & responsive QA complete | `PENDING` | — | `tests/frontend-tests/` |
 
 ---

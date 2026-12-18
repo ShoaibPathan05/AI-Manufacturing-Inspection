@@ -1,23 +1,180 @@
 # Backend & Database Service (`backend/`)
 
-- **Owner**: Developer 2 — Backend Developer 2 (Backend & Database)
-- **Status**: `NOT INITIALIZED` (Documentation & directory placeholder only)
+> **Owner**: Developer 1 — Shoaib Pathan (Backend, Database & AI/ML Integration Lead)  
+> **Status**: **Backend MVP & Analytics/Reports/Security Implemented & Locally Verified** (`BE-03`–`BE-09`, `BE-11`, `BE-15`–`BE-23`, `BE-25` `VERIFIED`; `60/60` pytest passed against PostgreSQL `16.16` `0002 (head)`; `backend/openapi.json` exported with `17` paths). Live `ai-model/` weights/runtime (`BE-13`/`BE-14`), live cloud Supabase credentials (`BE-10` cloud check), `frontend/` live integration (`BE-24`), and Dev 2 formal contract sign-off (`TEAM_APPROVAL_DEV2.md`) remain pending/blocked externally.  
+> **Primary Specifications**: `Updated_Backend_Developer_Specification.pdf`, `Updated_Frontend_Developer_Specification.pdf`, [../docs/shared/API_CONTRACT.md](../docs/shared/API_CONTRACT.md)
 
-## Purpose
-Contains the REST API server, database models and persistence layer, image upload/validation logic, AI inference integration wrapper, Quality Score (`0–100`) and `PASS`/`FAIL` decision engine, inspection history queries, and automated inspection report generator.
+---
 
-## Planned Structure (`PROPOSED`)
-- `app/main.py` — API entrypoint & CORS/static media setup
-- `app/models.py` — Database ORM models (`Products`, `Inspections`, `DefectResults`, `InspectionReports`)
-- `app/schemas.py` — Request/response validation schemas
-- `app/routes/` — Inspection, Dashboard, History, and Report endpoints
-- `app/services/` — Scoring engine, AI adapter, report builder, file storage
-- `uploads/` — Local uploaded & annotated images (gitignored)
-- `requirements.txt` — Backend dependencies (once tech stack is confirmed)
+## 1. Backend Purpose
 
-## Documentation References
-- [../docs/08_DATABASE_DESIGN.md](../docs/08_DATABASE_DESIGN.md)
-- [../docs/09_API_DOCUMENTATION.md](../docs/09_API_DOCUMENTATION.md)
+The `backend/` service is the **single source of truth** for the AI-Based Intelligent Manufacturing Defect Detection and Quality Inspection System. It manages:
+- Factory/tenant scoping, product inspection profiles, normal reference images, and production batches.
+- Secure image uploads, validation, and object storage references.
+- Orchestration of AI/ML inference (`ai-model/`): YOLO known defect detection + Anomalib/PatchCore unknown anomaly detection.
+- Rule-driven severity & damage measurement, deterministic Quality Score (`0–100`), and `PASS` / `FAIL` / `MANUAL_REVIEW` decisions.
+- Human-in-the-loop review audit trails and dataset feedback queueing.
+- Root Cause association ranking, Predictive Quality Intelligence, analytics, and ReportLab PDF inspection reports.
+
+---
+
+## 2. Backend Technology Stack
+
+- **Runtime**: Python `3.11+` (pin exact version in `backend/requirements.txt` / runtime setup)
+- **Web Framework**: FastAPI + Uvicorn + Pydantic v2
+- **Database & ORM**: PostgreSQL + SQLAlchemy 2 + Alembic migrations (Supabase may host PostgreSQL/Auth/Storage; FastAPI owns the API contract)
+- **PDF Generation**: ReportLab
+- **Image / AI / Analytics Integration**: OpenCV, Pillow, PyTorch, Ultralytics YOLO (license-checked), Anomalib / PatchCore, pandas, NumPy, Scikit-learn (XGBoost only when justified by data volume & evaluation)
+- **Testing**: `pytest` + `httpx`
+
+---
+
+## 3. Architecture Summary
+
+```text
+FastAPI (/api/v1) ──▶ Pydantic v2 Schemas ──▶ Service Layer ──▶ Repositories ──▶ PostgreSQL (UUID PKs)
+                                                   │
+                                                   ├──▶ Object Storage (storage_key + signed URLs)
+                                                   ├──▶ AI/ML Adapters (ai-model/ YOLO + PatchCore)
+                                                   ├──▶ Deterministic Quality & Severity Engine
+                                                   └──▶ ReportLab PDF Builder + Workers
+```
+
+Detailed diagrams and lifecycle flows are documented in [../docs/backend/BACKEND_ARCHITECTURE.md](../docs/backend/BACKEND_ARCHITECTURE.md).
+
+---
+
+## 4. Folder Organization & Ownership
+
+> **Note**: Unimplemented subpackages are intentionally NOT populated with stub `.py` files; implemented core foundation packages exist and each remaining folder will be created during its assigned implementation phase in [../docs/backend/BACKEND_PLAN.md](../docs/backend/BACKEND_PLAN.md).
+
+| Path | Purpose | Contents | Owner | Phase |
+| :--- | :--- | :--- | :--- | :--- |
+| `backend/README.md` | Service overview & setup guide | Architecture, setup, run, API, testing, troubleshooting | Dev 1 (Shoaib) | Phase 1 (Ready) |
+| `backend/AGENTS.md` | Backend AI agent manual | Mandatory reading, boundaries, continuous tracking rules | Dev 1 (Shoaib) | Phase 1 (Ready) |
+| `backend/.env.example` | Backend env template | Safe example variables for DB, storage, CORS, auth, AI | Dev 1 (Shoaib) | Phase 1 (Ready) |
+| `backend/requirements.txt` | Python dependency manifest | Pinned FastAPI, SQLAlchemy, Alembic, ReportLab, pytest, etc. | Dev 1 (Shoaib) | Phase 3 |
+| `backend/alembic.ini` | Alembic CLI config | Migration script location & logging config | Dev 1 (Shoaib) | Phase 6 |
+| `backend/app/` | FastAPI application package | Core config, DB layer, 16 models, schemas, API router, and storage/upload helpers (domain services pending) | Dev 1 (Shoaib) | Phase 3–22 |
+| `backend/app/main.py` | ASGI entrypoint | FastAPI app, middleware, CORS, `/health`, `/api/v1` router | Dev 1 (Shoaib) | Phase 7 |
+| `backend/app/api/` | HTTP route layer | `deps.py`, `v1/router.py`, domain `v1/endpoints/*` | Dev 1 (Shoaib) | Phase 7–21 |
+| `backend/app/core/` | Core infra | `config.py`, `logging.py`, `security.py`, `exceptions.py` | Dev 1 (Shoaib) | Phase 3, 7, 22 |
+| `backend/app/db/` | Database setup | `base.py`, `session.py`, `seed.py` | Dev 1 (Shoaib) | Phase 4 & 6 |
+| `backend/app/models/` | ORM models | SQLAlchemy 2 models for all 16 PostgreSQL tables | Dev 1 (Shoaib) | Phase 5 |
+| `backend/app/schemas/` | Validation schemas | Pydantic v2 request/response envelopes & DTOs | Dev 1 (Shoaib) | Phase 7–21 |
+| `backend/app/repositories/` | DB queries | Factory-scoped, paginated query repositories | Dev 1 (Shoaib) | Phase 8–21 |
+| `backend/app/services/` | Business logic | `products`, `batches`, `inspections`, `quality_rules`, `review`, `analytics`, `root_cause`, `prediction`, `reports`, optional `copilot`, `storage` | Dev 1 (Shoaib) | Phase 8–21 |
+| `backend/app/integrations/ai_model/` | AI adapter layer | `known_defects`, `anomaly`, `preprocessing`, `measurement`, `orchestrator` | Dev 1 (Shoaib — AI/ML integration coordination) | Phase 12–15 |
+| `backend/app/workers/` | Background tasks | Inspection & PDF report job execution | Dev 1 (Shoaib) | Phase 11 & 21 |
+| `backend/migrations/` | Alembic migrations | `env.py` and versioned schema migrations | Dev 1 (Shoaib) | Phase 6 |
+| `backend/storage/` | Local dev storage | Safe local fallback artifact storage (gitignored binaries) | Dev 1 (Shoaib) | Phase 10 |
+| `backend/tests/` | Automated tests | `unit/`, `integration/`, `ml/` tests (coordinated with `../tests/backend-tests/`) | Dev 1 (Shoaib) | Phase 23 |
+
+---
+
+## 5. Installation (Python 3.11+)
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+---
+
+## 6. Environment Configuration
+
+Copy `backend/.env.example` to `backend/.env` (never commit `backend/.env`):
+- `APP_ENV`, `APP_NAME`, `API_V1_PREFIX=/api/v1`, `LOG_LEVEL`
+- `DATABASE_URL` (PostgreSQL required; SQLite is rejected by `app/core/config.py`)
+- `TEST_DATABASE_URL` (isolated PostgreSQL test database used when `APP_ENV=test`)
+- `SECRET_KEY` (required, minimum 16 chars; placeholder rejected in staging/production)
+- `CORS_ORIGINS` (explicit Frontend origin allowlist, e.g., `http://localhost:5173`)
+- `STORAGE_BACKEND` (`local` or `supabase`), `MAX_UPLOAD_SIZE_MB`
+
+---
+
+## 7. Database Setup (PostgreSQL + Alembic)
+
+```powershell
+# 1. Ensure PostgreSQL is running and DATABASE_URL in backend/.env points to an existing database
+cd backend
+
+# 2. Apply migrations
+alembic upgrade head
+
+# 3. Verify current revision
+alembic current
+
+# 4. Run idempotent development/demo seed (products, demo factory/admin, rule v1 — no fake predictions)
+python -m app.db.seed
+
+# Optional offline DDL preview (does not require live PostgreSQL):
+alembic upgrade head --sql
+```
+
+---
+
+## 8. Running the FastAPI Server
+
+```powershell
+cd backend
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Verify liveness/readiness:
+```powershell
+curl http://localhost:8000/health
+```
+
+---
+
+## 9. API Documentation
+
+Once the FastAPI server is running:
+- Swagger UI: `http://localhost:8000/docs`
+- ReDoc: `http://localhost:8000/redoc`
+- OpenAPI JSON (live & static): `http://localhost:8000/openapi.json` and [openapi.json](openapi.json) (`17` paths, `82` schemas)
+- Canonical Contract: [../docs/shared/API_CONTRACT.md](../docs/shared/API_CONTRACT.md)
+
+---
+
+## 10. Testing
+
+```powershell
+cd backend
+python -m pytest -v -rs
+```
+- Unit & offline integration tests run without a live database.
+- Integration, security, ML adapter, and PostgreSQL E2E tests (`BE-23`) run cleanly against `manufacturing_inspection_test` when `TEST_DATABASE_URL` is exported (`60 passed`). SQLite is never used as a fallback.
+
+---
+
+## 11. AI Model Integration
+
+- Backend integrates with the `ai-model/` pipeline through `backend/app/integrations/ai_model/` (coordinated by Developer 1 — Shoaib Pathan; actual model implementation/behavior requires later technical verification).
+- Known defect confidence (`confidence`), unknown anomaly score (`anomaly_score`), and quality score (`quality_score`) are strictly separated.
+- Missing model outputs remain `null`; physical area (`affected_area_mm2`) remains `null` without verified camera calibration.
+- See [../docs/backend/API_INTEGRATION.md](../docs/backend/API_INTEGRATION.md) for full integration contracts.
+
+---
+
+## 12. Troubleshooting
+
+- **PostgreSQL connection refused**: Verify `DATABASE_URL` in `backend/.env` and ensure PostgreSQL / Supabase is reachable.
+- **413 Payload Too Large**: Check `MAX_UPLOAD_SIZE_MB` in `backend/.env`.
+- **400 Malformed Image**: Ensure uploaded image passes MIME, extension, and Pillow/OpenCV decode validation.
+- **AI model unavailable warnings**: Verify model weights/artifacts exist and `YOLO_MODEL_PATH` / `PATCHCORE_ARTIFACTS_DIR` point to valid files. Do not mask missing weights with fake predictions.
+
+---
+
+## 13. Documentation References
+
+- [backend/AGENTS.md](AGENTS.md)
+- [../docs/shared/API_CONTRACT.md](../docs/shared/API_CONTRACT.md)
+- [../docs/backend/BACKEND_ARCHITECTURE.md](../docs/backend/BACKEND_ARCHITECTURE.md)
 - [../docs/backend/BACKEND_PLAN.md](../docs/backend/BACKEND_PLAN.md)
 - [../docs/backend/BACKEND_PROGRESS.md](../docs/backend/BACKEND_PROGRESS.md)
 - [../docs/backend/API_INTEGRATION.md](../docs/backend/API_INTEGRATION.md)
+- [../docs/backend/BACKEND_TASKS.md](../docs/backend/BACKEND_TASKS.md)

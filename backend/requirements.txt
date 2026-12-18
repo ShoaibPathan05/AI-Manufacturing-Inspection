@@ -1,0 +1,36 @@
+# Backend Python Dependencies (Python 3.11+)
+# Core API Framework
+fastapi==0.135.1
+uvicorn[standard]==0.41.0
+pydantic==2.11.7
+pydantic-settings==2.10.1
+python-multipart==0.0.36
+
+# Database & Migrations (PostgreSQL + SQLAlchemy 2.x + Alembic)
+SQLAlchemy==2.0.41
+alembic==1.19.1
+psycopg2-binary==2.9.12
+
+# Image Processing, Analytics & PDF Reports
+Pillow==11.3.0
+opencv-python==4.12.0.88
+numpy==2.2.6
+pandas==2.3.3
+scikit-learn==1.9.0
+ReportLab==4.4.4
+
+# Object Storage (Supabase adapter; local adapter used by default in development)
+supabase==2.31.0
+
+# Configuration & Security
+python-dotenv==1.1.1
+PyJWT==2.13.0
+cryptography==50.0.0
+
+# Testing & HTTP Client
+pytest==9.1.1
+pytest-asyncio==1.4.0
+httpx==0.28.1
+# Model runtime dependencies (PyTorch/Ultralytics/Anomalib) are owned by ai-model/
+# (Developer 1) and will be added here only when the approved adapter requires them.
+

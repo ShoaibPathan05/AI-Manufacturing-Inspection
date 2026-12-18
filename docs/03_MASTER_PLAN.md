@@ -1,7 +1,7 @@
 # 03 — 24-Hour Hackathon Master Plan
 
 > **Ownership**: Shared (`PROJECT_STATUS.md` & `NEXT_TASKS.md` stay synced with this plan)  
-> **Team**: 3 Developers (Developer 1: AI/ML & CV, Developer 2: Backend & DB, Developer 3: Frontend)
+> **Team**: **2 Developers Only** (**Developer 1 — Shoaib Pathan**: Backend, DB, Architecture/API & AI/ML Integration Coordination; **Developer 2 — Frontend Developer**: Frontend UI, API Integration & Compatibility). *(Corrected from legacy 3-developer template; no Developer 3 or separate third AI/ML developer exists.)*
 
 ---
 
@@ -10,13 +10,13 @@
 | Phase | Time Window | Focus | Lead Owner(s) |
 | :--- | :--- | :--- | :--- |
 | **Phase 0** | Completed | Project structure & documentation foundation | All (Setup Complete) |
-| **Phase 1** | Hours 0–2 | Initial planning, tech stack lock-in, API/JSON contract freeze | All 3 Developers |
-| **Phase 2** | Hours 2–4 | Environment setup & repository scaffolding | All 3 Developers |
-| **Phase 3** | Hours 4–12 | Parallel core build: AI Model, Backend/DB, Frontend UI | Dev 1, Dev 2, Dev 3 |
-| **Phase 4** | Hours 12–16 | AI ↔ Backend ↔ Frontend integration & scoring calibration | All 3 Developers |
-| **Phase 5** | Hours 16–20 | Inspection reports, history filtering, UI polish, error handling | Dev 2 & Dev 3 (Dev 1 tuning) |
-| **Phase 6** | Hours 20–22 | Comprehensive testing, edge cases, bug fixing | All 3 Developers |
-| **Phase 7** | Hours 22–24 | Final demo environment check, sample test set prep, rehearsal | All 3 Developers |
+| **Phase 1** | Hours 0–2 | Initial planning, tech stack lock-in, API/JSON contract freeze | Dev 1 (Shoaib) & Dev 2 (Frontend) |
+| **Phase 2** | Hours 2–4 | Environment setup & repository scaffolding | Dev 1 (Shoaib) & Dev 2 (Frontend) |
+| **Phase 3** | Hours 4–12 | Core build: Backend/DB/AI-ML integration (Dev 1) & Frontend UI (Dev 2) | Dev 1 (Shoaib) & Dev 2 (Frontend) |
+| **Phase 4** | Hours 12–16 | AI ↔ Backend ↔ Frontend integration & technical verification | Dev 1 (Shoaib) & Dev 2 (Frontend) |
+| **Phase 5** | Hours 16–20 | Inspection reports, history filtering, UI polish, error handling | Dev 1 (Shoaib) & Dev 2 (Frontend) |
+| **Phase 6** | Hours 20–22 | Comprehensive testing, edge cases, bug fixing | Dev 1 (Shoaib) & Dev 2 (Frontend) |
+| **Phase 7** | Hours 22–24 | Final demo environment check, sample test set prep, rehearsal | Dev 1 (Shoaib) & Dev 2 (Frontend) |
 
 ---
 
@@ -24,30 +24,28 @@
 
 ### 1. Initial Planning (Hours 0–2)
 - Review `04_TECH_STACK.md` and finalize exact frameworks, Python/Node versions, and database engine.
-- Developer 1 identifies candidate datasets (`docs/ai-ml/DATASET_RESEARCH.md`) and confirms realistic defect classes.
-- All 3 developers freeze the inspection request/response JSON contract (`docs/09_API_DOCUMENTATION.md` and `docs/backend/API_INTEGRATION.md`) so frontend and backend can build against mocks immediately.
+- Developer 1 (Shoaib — AI/ML coordination) evaluates candidate datasets (`docs/ai-ml/DATASET_RESEARCH.md`) and plans realistic defect classes (subject to later technical verification).
+- Both developers (`Dev 1 — Shoaib` & `Dev 2 — Frontend`) review and approve `docs/shared/API_CONTRACT.md` (`v1.1-PROPOSED (Rev 2)`) and `docs/shared/TEAM_APPROVAL_TRACKER.md`.
 
 ### 2. Environment Setup (Hours 2–4)
-- **Developer 1**: Set up Python virtual environment inside `ai-model/`, verify GPU/CPU availability, download selected dataset/sample images, test baseline pretrained model loading.
-- **Developer 2**: Initialize backend framework inside `backend/`, configure `.env`, initialize database schema (`Products`, `Inspections`, `DefectResults`, `InspectionReports`), verify `/health` endpoint.
-- **Developer 3**: Initialize frontend project inside `frontend/`, configure routing and API client base URL, build base layout shell.
+- **Developer 1 (Shoaib Pathan — Backend & AI/ML Integration)**: Configure backend inside `backend/`, PostgreSQL schema/migrations, `/health`, and AI integration environment in `ai-model/`.
+- **Developer 2 (Frontend Developer)**: Initialize frontend project inside `frontend/`, configure routing and API client base URL, build base layout shell.
 
 ### 3. Parallel Core Development (Hours 4–12)
-- **AI/ML Development (Developer 1)**:
-  - Implement image preprocessing pipeline (resize, color normalization, validation).
-  - Train/fine-tune or adapt pretrained defect detection model for scratches, cracks, dents, holes, and other surface defects.
-  - Expose a clean Python inference function returning bounding boxes (`[x1, y1, x2, y2]` or normalized coords), class labels, confidence scores, and optional annotated image path.
-- **Backend Development (Developer 2)**:
+- **AI/ML Integration Development (Developer 1 — Shoaib Pathan)**:
+  - Build/integrate image preprocessing pipeline and defect detection/anomaly models in `ai-model/` (requiring later technical verification).
+  - Expose clean Python inference adapters returning normalized bounding boxes, class labels, confidence/anomaly scores, and heatmap/annotation paths.
+- **Backend Development (Developer 1 — Shoaib Pathan)**:
   - Build image upload endpoint with file validation and safe storage.
-  - Implement Quality Score (`0–100`) and `PASS`/`FAIL` decision engine (starting with a mock AI adapter before Dev 1 plugs in real inference).
-  - Build CRUD endpoints for inspection history and report generation.
-- **Frontend Development (Developer 3)**:
+  - Implement Quality Score (`0–100`) and `PASS`/`FAIL`/`MANUAL_REVIEW` decision engine.
+  - Build CRUD endpoints for products, batches, inspection history, reviews, and report generation.
+- **Frontend Development (Developer 2 — Frontend Developer)**:
   - Build Dashboard, Image Upload dropzone, and Browser Camera Capture component.
-  - Build Inspection Results screen with bounding-box overlay canvas/SVG, quality score display, and PASS/FAIL status badge.
-  - Build Inspection History table and Report Viewer page using mocked API payloads first.
+  - Build Inspection Results screen with bounding-box overlay canvas/SVG, quality score display, and status badge.
+  - Build Inspection History table and Report Viewer page using the agreed API contract.
 
 ### 4. Integration (Hours 12–16)
-- Replace mock AI adapter in Backend with Developer 1's live `ai-model/` inference pipeline.
+- Connect Backend AI adapters with verified `ai-model/` inference pipelines.
 - Connect Frontend API calls to live Backend endpoints (resolve CORS, multipart upload formatting, image URL serving).
 - Verify bounding-box coordinate alignment between AI output and Frontend image rendering.
 

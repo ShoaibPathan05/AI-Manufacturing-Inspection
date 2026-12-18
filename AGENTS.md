@@ -1,7 +1,7 @@
 # AGENTS.md — AI Coding Agent Instruction Manual
 
 > **Project**: AI-Based Intelligent Manufacturing Defect Detection and Quality Inspection System (Problem Statement: PS25)  
-> **Context**: 24-Hour College Hackathon | **Team Size**: Exactly 3 Developers
+> **Context**: 24-Hour College Hackathon | **Team Size**: Exactly 2 Developers (`Developer 1 — Shoaib Pathan` & `Developer 2 — Frontend Developer`)
 
 ---
 
@@ -12,30 +12,29 @@ Every AI coding agent (and developer) working on this repository **MUST** read t
 1. `AGENTS.md` (this file)
 2. `PROJECT_STATUS.md`
 3. `NEXT_TASKS.md`
-4. Role-specific documentation for the assigned developer (`docs/ai-ml/`, `docs/backend/`, or `docs/frontend/`)
-5. Relevant shared architecture/contract docs (`docs/05_SYSTEM_ARCHITECTURE.md`, `docs/09_API_DOCUMENTATION.md`)
+4. Role-specific documentation (`docs/backend/`, `docs/frontend/`, and reference AI integration notes in `docs/ai-ml/`) and role instructions if present (e.g., `backend/AGENTS.md`)
+5. Relevant shared architecture/contract docs (`docs/shared/API_CONTRACT.md`, `docs/05_SYSTEM_ARCHITECTURE.md`, `docs/09_API_DOCUMENTATION.md`) — note that `docs/shared/API_CONTRACT.md` supersedes legacy `09_API_DOCUMENTATION.md` / `08_DATABASE_DESIGN.md` where conflicts exist
 
 ---
 
 ## 2. Project Overview
 
-We are building a web-based smart quality inspection system for manufacturing industries (PS25). Users can upload product images or capture them via a camera, run AI-powered computer vision inspection to detect and localize surface defects (scratches, cracks, dents, holes, and other surface defects), classify defects, compute a 0–100 product quality score, assign a `PASS` or `FAIL` status, and generate/view automated inspection reports.
+We are building a web-based smart quality inspection system for manufacturing industries (PS25). Users can upload product images or capture them via a camera, run AI-powered computer vision inspection to detect and localize surface defects (known defects and unknown anomalies), classify defects, compute a 0–100 product quality score, assign a `PASS`, `FAIL`, or `MANUAL_REVIEW` status, capture human-in-the-loop reviews, surface possible root causes / predictive risk where data supports it, and generate/view automated inspection reports.
 
 ---
 
 ## 3. Team Structure & Strict Ownership Boundaries
 
-Our team consists of **exactly three developers** across engineering and product delivery only.
+Our team consists of **exactly two developers** across engineering and product delivery only. There is **no third developer (no Developer 3)** and **no separate AI/ML developer**.
 
 | Role | Title | Primary Code Ownership | Primary Documentation Ownership |
 | :--- | :--- | :--- | :--- |
-| **Developer 1** | Backend Developer 1 (AI/ML & Computer Vision) | `ai-model/`, `datasets/`, `tests/ai-tests/` | `docs/ai-ml/*`, `docs/10_AI_ML_MODEL_PLAN.md`, `docs/11_DEFECT_CLASSIFICATION.md` |
-| **Developer 2** | Backend Developer 2 (Backend & Database) | `backend/`, `reports/`, `tests/backend-tests/` | `docs/backend/*`, `docs/08_DATABASE_DESIGN.md`, `docs/09_API_DOCUMENTATION.md` |
-| **Developer 3** | Frontend Developer | `frontend/`, `tests/frontend-tests/` | `docs/frontend/*`, `docs/12_UI_UX_PLAN.md` |
+| **Developer 1 — Shoaib Pathan** | Backend, Database & AI/ML Integration Lead | `backend/`, `reports/`, `tests/backend-tests/`, AI/ML integration coordination (`backend/app/integrations/ai_model/` alongside reference `ai-model/` / `datasets/` scope) | `docs/backend/*`, `docs/shared/API_CONTRACT.md`, `docs/shared/OPEN_QUESTIONS_DECISIONS.md`, `docs/shared/TEAM_APPROVAL_DEV1.md`, `docs/08_DATABASE_DESIGN.md`, `docs/09_API_DOCUMENTATION.md`, `docs/10_AI_ML_MODEL_PLAN.md`, `docs/11_DEFECT_CLASSIFICATION.md` |
+| **Developer 2 — Frontend Developer** | Frontend Developer | `frontend/`, `tests/frontend-tests/` | `docs/frontend/*`, `docs/shared/TEAM_APPROVAL_DEV2.md`, `docs/12_UI_UX_PLAN.md` |
 
 ### Shared Documentation Files
 
-The following files are **shared** across all three developers:
+The following files are **shared** across both developers (`Developer 1` & `Developer 2`):
 - `PROJECT_STATUS.md`
 - `NEXT_TASKS.md`
 - `CHANGELOG.md`
@@ -43,14 +42,17 @@ The following files are **shared** across all three developers:
 - `docs/05_SYSTEM_ARCHITECTURE.md`
 - `docs/07_TEAM_TASK_TRACKER.md`
 - `docs/15_HACKATHON_LOG.md`
+- `docs/shared/API_CONTRACT.md`
+- `docs/shared/OPEN_QUESTIONS_DECISIONS.md`
+- `docs/shared/TEAM_APPROVAL_TRACKER.md`
 
 ### Ownership & Collaboration Rules
 
 1. **Stay within assigned boundaries**: Each developer/agent should primarily edit their assigned code and documentation directories.
-2. **Never overwrite shared files**: Append or make targeted updates to shared files; do not replace sections authored by other developers.
-3. **Avoid simultaneous edits**: Coordinate before editing shared Markdown files or API contract files (`docs/09_API_DOCUMENTATION.md`, `docs/backend/API_INTEGRATION.md`).
-4. **Coordinate contracts first**: All three developers must align on request/response payloads, defect label schemas, image formats, and quality scoring rules before hardcoding integrations.
-5. **Preserve compatibility**: Never break existing interfaces consumed by another developer's module without updating the contract doc and notifying the team.
+2. **Never overwrite shared files**: Append or make targeted updates to shared files; do not replace sections authored by the other developer.
+3. **Avoid simultaneous edits**: Coordinate before editing shared Markdown files or API contract files (`docs/shared/API_CONTRACT.md`, `docs/backend/API_INTEGRATION.md`).
+4. **Coordinate contracts first**: Both developers (`Developer 1 — Shoaib Pathan` and `Developer 2 — Frontend Developer`) must align on request/response payloads, defect label schemas, image formats, and quality scoring rules before hardcoding integrations. *(For AI/ML-related decisions `OQ-07`/`OQ-08`, Developer 1 approves the backend integration contract, and actual model implementation/behavior requires later technical verification.)*
+5. **Preserve compatibility**: Never break existing interfaces consumed by the other developer's module without updating the contract doc and notifying the team.
 
 ---
 
@@ -67,12 +69,12 @@ AI-Manufacturing-Inspection/
 ├── .env.example                # Environment variable template
 ├── docs/                       # Core & role-specific documentation
 │   ├── 01_PROBLEM_STATEMENT.md ... 17_FINAL_DEMO.md
-│   ├── ai-ml/                  # Developer 1 docs
-│   ├── backend/                # Developer 2 docs
-│   └── frontend/               # Developer 3 docs
-├── ai-model/                   # Developer 1: CV/ML inference, preprocessing, models
-├── backend/                    # Developer 2: REST API, DB, scoring, report generation
-├── frontend/                   # Developer 3: Web UI, dashboard, camera/upload, results
+│   ├── ai-ml/                  # AI/ML integration & model verification reference docs (Dev 1 coordination)
+│   ├── backend/                # Developer 1 (Shoaib Pathan) backend docs
+│   └── frontend/               # Developer 2 (Frontend Developer) docs
+├── ai-model/                   # CV/ML inference, preprocessing, models (coordinated by Dev 1; untouched unless tasked)
+├── backend/                    # Developer 1 (Shoaib Pathan): REST API, DB, scoring, report generation
+├── frontend/                   # Developer 2 (Frontend Developer): Web UI, dashboard, camera/upload, results
 ├── tests/                      # Automated & manual test suites
 │   ├── ai-tests/
 │   ├── backend-tests/

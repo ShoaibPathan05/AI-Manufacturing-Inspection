@@ -11,7 +11,7 @@
 2. Integrate a Computer Vision model capable of **detecting, localizing, and classifying** surface defects on manufactured products.
 3. Translate raw model detections into an actionable **Quality Score (0–100)** and a clear **PASS / FAIL** status.
 4. Store inspection records in a database and generate **automated inspection reports** for traceability.
-5. Deliver a reliable, verifiable end-to-end MVP within the **24-hour hackathon** window using a coordinated **3-developer** team.
+5. Deliver a reliable, verifiable end-to-end MVP within the **24-hour hackathon** window using a coordinated **2-developer** team (`Developer 1 — Shoaib Pathan` & `Developer 2 — Frontend Developer`).
 
 ---
 

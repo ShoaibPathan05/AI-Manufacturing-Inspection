@@ -1,0 +1,43 @@
+{
+  "visa_capsules": {
+    "model_id": "patchcore-visa-capsules-top-down",
+    "model_version": "v1.0.0",
+    "artifact_path": "patchcore_artifacts/visa_capsules/memory_bank.npz",
+    "artifact_checksum": "755b0842bc645b8e2a52cdfe7489cc90336dc53df89fc628de644e7229668966",
+    "build_seconds": 196.84,
+    "status": "approved",
+    "dataset_version": "visa-v1-capsules",
+    "product_families": [
+      "plastic_products"
+    ],
+    "product_profiles": [
+      "visa_capsules"
+    ],
+    "camera_views": [
+      "top_down"
+    ],
+    "calibrated_thresholds": {
+      "anomaly_threshold": 0.34984
+    },
+    "validation_metrics": {
+      "calibrated_on": "validation",
+      "calibrated_threshold": 0.34984,
+      "validation_f1": 0.5509,
+      "validation_precision": 0.3932,
+      "validation_recall": 0.92,
+      "validation_fpr": 0.7889,
+      "test_total_images": 141,
+      "image_auroc": 0.789,
+      "pixel_auroc": 0.909,
+      "pro_score": 0.5549,
+      "image_precision": 0.4153,
+      "image_recall": 0.98,
+      "image_f1": 0.5833,
+      "false_positive_rate": 0.7582,
+      "false_negative_rate": 0.02,
+      "mean_latency_ms": 2162.59,
+      "p95_latency_ms": 3324.28
+    },
+    "total_seconds": 706.17
+  }
+}

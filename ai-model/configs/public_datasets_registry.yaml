@@ -1,0 +1,209 @@
+version: "1.0"
+verified_date: "2026-12-18"
+policy: "PUBLIC_DATASETS_ONLY_DEMO"
+
+datasets:
+  deeppcb:
+    display_name: "DeepPCB"
+    original_publisher: "tangsanli5201 / Peking University / GitHub"
+    download_url: "https://github.com/tangsanli5201/DeepPCB"
+    image_license: "README Research-Only Restriction (author README states: 'You can only use this dataset for research purpose')"
+    annotation_license: "Paired with repository README; GitHub LICENSE file (MIT) covers repository code only, NOT dataset images"
+    attribution_requirements: "Cite DeepPCB paper & credit tangsanli5201; obtain explicit permission for non-research/commercial use"
+    commercial_restrictions: "Commercial use NOT cleared (README research-only clause conflicts with code MIT LICENSE)"
+    redistribution_restrictions: "Do not redistribute dataset images outside approved research/hackathon demo terms"
+    model_training_permission: "Research/hackathon demo only upon explicit user approval (not cleared commercially)"
+    verified_date: "2026-12-18"
+    license_verified: true
+    commercial_use_allowed: false
+    download_approved_by_user: false
+    annotation_type: "bounding_box"
+    product_families: ["electronic_pcbs"]
+    reference_normal_count: 1500
+    reference_defect_count: 1500
+    reference_total_count: 3000
+
+  visa:
+    display_name: "VisA (Visual Anomaly)"
+    original_publisher: "Amazon Science / AWS Open Data (ECCV 2022)"
+    download_url: "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar"
+    image_license: "CC BY 4.0 (Creative Commons Attribution 4.0 International — repo code Apache-2.0, dataset CC BY 4.0)"
+    annotation_license: "CC BY 4.0 (image-level CSV labels & pixel-level PNG masks included; repo Apache-2.0)"
+    attribution_requirements: "Cite Zou et al. ECCV 2022 (SPot-the-Difference) and credit Amazon Science"
+    commercial_restrictions: "Commercial use permitted under CC BY 4.0 with attribution (note: mask-to-bbox conversion only where justified)"
+    redistribution_restrictions: "Preserve CC BY 4.0 attribution and license notice on redistribution"
+    model_training_permission: "Permitted under CC BY 4.0 — APPROVED by user for acquisition & training"
+    verified_date: "2026-12-18"
+    license_verified: true
+    commercial_use_allowed: true
+    download_approved_by_user: true
+    annotation_type: "image_label_and_pixel_mask"
+    product_families: ["electronic_pcbs", "plastic_products", "bottles_packaging"]
+    reference_normal_count: 9621
+    reference_defect_count: 1200
+    reference_total_count: 10821
+    subset_notes: "pcb1..pcb4 provide 4,016 normal + 400 anomalous PCB images; capsules (602 normal/100 anomaly) serve only as multi-instance anomaly proxy"
+
+  aitex:
+    display_name: "AITEX Fabric Image Database (AFID)"
+    original_publisher: "AITEX Textile Research Institute & Universitat Politecnica de Valencia"
+    download_url: "https://www.aitex.es/afid/"
+    image_license: "CC BY-NC-ND 4.0 (Creative Commons Attribution-NonCommercial-NoDerivatives 4.0)"
+    annotation_license: "CC BY-NC-ND 4.0 (binary ground-truth defect PNG masks)"
+    attribution_requirements: "Cite Silvestre-Blanes et al., AUTEX Research Journal 2019"
+    commercial_restrictions: "Commercial use STRICTLY PROHIBITED (NC)"
+    redistribution_restrictions: "NoDerivatives (ND): do not redistribute modified/converted image sets externally"
+    model_training_permission: "Non-commercial research/demo only upon explicit user approval"
+    verified_date: "2026-12-18"
+    license_verified: true
+    commercial_use_allowed: false
+    download_approved_by_user: false
+    annotation_type: "pixel_mask"
+    product_families: ["textile_fabric"]
+    reference_normal_count: 140
+    reference_defect_count: 105
+    reference_total_count: 245
+
+  gc10_det:
+    display_name: "GC10-DET"
+    original_publisher: "lvxiaoming2019 / Tianjin University (Sensors 2020)"
+    download_url: "https://github.com/lvxiaoming2019/GC10-DET-Metallic-Surface-Defect-Datasets"
+    image_license: "UNCLEAR (GitHub repository lacks a LICENSE file; Sensors 2020 paper is CC BY 4.0)"
+    annotation_license: "UNCLEAR (XML/YOLO bounding boxes hosted alongside repo without explicit repo LICENSE file)"
+    attribution_requirements: "Cite Lv et al., Sensors 2020 (Deep Metallic Surface Defect Detection)"
+    commercial_restrictions: "Unclear until original repo owner license is confirmed; treat as non-commercial/research pending confirmation"
+    redistribution_restrictions: "Do not mirror/redistribute without confirming upstream repo terms"
+    model_training_permission: "Requires explicit user approval given absent GitHub LICENSE file"
+    verified_date: "2026-12-18"
+    license_verified: true
+    commercial_use_allowed: false
+    download_approved_by_user: false
+    annotation_type: "bounding_box"
+    product_families: ["metal_components"]
+
+  mpdd:
+    display_name: "MPDD (Metal Parts Defect Detection)"
+    original_publisher: "stepanje / Brno University of Technology"
+    download_url: "https://github.com/stepanje/MPDD"
+    image_license: "CC BY-NC-SA 4.0 (explicit LICENSE file in GitHub repo)"
+    annotation_license: "CC BY-NC-SA 4.0 (pixel segmentation masks across 6 metallic objects)"
+    attribution_requirements: "Credit Jezova / Stepán / Brno University of Technology"
+    commercial_restrictions: "Commercial use PROHIBITED without separate permission (NC)"
+    redistribution_restrictions: "ShareAlike (SA) under CC BY-NC-SA 4.0"
+    model_training_permission: "Non-commercial research/hackathon demo upon user approval"
+    verified_date: "2026-12-18"
+    license_verified: true
+    commercial_use_allowed: false
+    download_approved_by_user: false
+    annotation_type: "pixel_mask"
+    product_families: ["metal_components", "automotive_parts"]
+
+  mvtec_ad:
+    display_name: "MVTec AD"
+    original_publisher: "MVTec Software GmbH"
+    download_url: "https://www.mvtec.com/company/research/datasets/mvtec-ad"
+    image_license: "CC BY-NC-SA 4.0 (Non-Commercial ONLY unless commercial license obtained from MVTec)"
+    annotation_license: "CC BY-NC-SA 4.0 (pixel binary PNG masks)"
+    attribution_requirements: "Cite Bergmann et al., CVPR 2019 / IJCV 2021 & credit MVTec Software GmbH"
+    commercial_restrictions: "STRICTLY NON-COMMERCIAL (explicit MVTec license restriction)"
+    redistribution_restrictions: "ShareAlike 4.0 (SA) under non-commercial terms"
+    model_training_permission: "Academic / non-commercial hackathon evaluation ONLY upon user approval"
+    verified_date: "2026-12-18"
+    license_verified: true
+    commercial_use_allowed: false
+    download_approved_by_user: false
+    annotation_type: "pixel_mask"
+    product_families: ["metal_components", "electronic_pcbs", "plastic_products", "textile_fabric", "bottles_packaging"]
+
+  btad:
+    display_name: "BTAD (BeanTech Anomaly Detection)"
+    original_publisher: "BeanTech s.r.l. / Pankaj Mishra et al. (VT-ADL)"
+    download_url: "https://avires.dimi.uniud.it/papers/btad/btad.zip"
+    image_license: "CC BY-SA 4.0 (VT-ADL upstream README; MIT code license; some third-party mirrors cite CC BY-NC-SA 4.0)"
+    annotation_license: "CC BY-SA 4.0 (pixel ground-truth masks)"
+    attribution_requirements: "Cite Mishra et al. ISIE 2021 & credit BeanTech s.r.l."
+    commercial_restrictions: "Permits commercial use under ShareAlike (CC BY-SA 4.0 per VT-ADL README; confirm if Anomalib mirror NC note applies in closed production)"
+    redistribution_restrictions: "ShareAlike (SA) terms apply"
+    model_training_permission: "Permitted & APPROVED by user (domain: 3 BeanTech industrial parts -> proxy for plastics)"
+    verified_date: "2026-12-18"
+    license_verified: true
+    commercial_use_allowed: true
+    download_approved_by_user: true
+    annotation_type: "pixel_mask"
+    product_families: ["plastic_products"]
+    reference_normal_count: 2250
+    reference_defect_count: 290
+    reference_total_count: 2540
+    subset_notes: "Verified local raw extraction contains 2,540 images across products 01/02/03 (2,250 ok / 290 defect with pixel masks); 2,540 prepared PatchCore images; PROXY_ONLY for plastic_products."
+
+  autovi:
+    display_name: "AutoVI (Automotive Visual Inspection)"
+    original_publisher: "Renault Group, UTC (Roberval/Heudiasyc), OPMobility, Continental"
+    download_url: "https://autovi.utc.fr"
+    image_license: "CC BY-NC-SA 4.0 (Zenodo 10.5281/zenodo.10574836)"
+    annotation_license: "CC BY-NC-SA 4.0 (pixel anomaly masks)"
+    attribution_requirements: "Cite AutoVI authors (Renault/UTC/OPMobility/Continental)"
+    commercial_restrictions: "Commercial use PROHIBITED (NC)"
+    redistribution_restrictions: "ShareAlike (SA) under CC BY-NC-SA 4.0"
+    model_training_permission: "Non-commercial research/demo only upon user approval"
+    verified_date: "2026-12-18"
+    license_verified: true
+    commercial_use_allowed: false
+    download_approved_by_user: false
+    annotation_type: "pixel_mask"
+    product_families: ["automotive_parts"]
+
+  plastic_shampoo_bottle:
+    display_name: "Plastic Shampoo Bottle Surface Defects"
+    original_publisher: "Fakhra Aftab & Majida Kazmi (NED Univ. / Mendeley Data)"
+    download_url: "https://data.mendeley.com/datasets/kthmmbsh8t/1"
+    image_license: "CC BY 4.0 (Creative Commons Attribution 4.0 International)"
+    annotation_license: "CC BY 4.0 (bounding boxes for LAOB, DOB, SOB, POB, LTOB: _marg & _unacc classes)"
+    attribution_requirements: "Cite DOI 10.17632/kthmmbsh8t.1 (Aftab & Kazmi, 2025)"
+    commercial_restrictions: "Commercial use permitted under CC BY 4.0 with attribution (Mendeley archive SHA-256: 530f60bbc145c839b143542ec3793024792393067c87879d52e8f9c769f18506)"
+    redistribution_restrictions: "Preserve CC BY 4.0 attribution notice"
+    model_training_permission: "Permitted under CC BY 4.0 — APPROVED by user (browser download required due to Cloudflare challenge on file_downloaded endpoint)"
+    verified_date: "2026-12-18"
+    license_verified: true
+    commercial_use_allowed: true
+    download_approved_by_user: true
+    annotation_type: "bounding_box"
+    product_families: ["bottles_packaging", "plastic_products"]
+
+family_coverage_defaults:
+  metal_components:
+    coverage_status: "DATASET_PENDING_APPROVAL"
+    primary_datasets: ["gc10_det", "mpdd", "mvtec_ad"]
+    yolo_annotation_readiness: "DATASET_PENDING_APPROVAL (GC10-DET native boxes; MPDD/MVTec require justified mask-to-bbox; none approved/downloaded)"
+    patchcore_readiness: "DATASET_PENDING_APPROVAL (MPDD & MVTec AD non-commercial; none approved/downloaded)"
+    limitations: "0 local images downloaded. GC10-DET repo lacks explicit LICENSE file; MPDD & MVTec AD are CC BY-NC-SA 4.0 non-commercial; no approved dataset/model for this family."
+  automotive_parts:
+    coverage_status: "DATASET_PENDING_APPROVAL"
+    primary_datasets: ["autovi", "mpdd"]
+    yolo_annotation_readiness: "LIMITED_MASK_ONLY (AutoVI uses pixel masks; commercial-cleared automotive bbox dataset unavailable -> DATASET_BLOCKED commercially)"
+    patchcore_readiness: "DATASET_PENDING_APPROVAL (AutoVI real automotive production line splits under CC BY-NC-SA 4.0; not approved/downloaded)"
+    limitations: "0 local images downloaded. All audited automotive datasets (AutoVI, MPDD, Kaggle Casting CC BY-NC-ND 4.0) are non-commercial; no approved dataset/model for this family."
+  plastic_products:
+    coverage_status: "PROXY_ONLY"
+    primary_datasets: ["plastic_shampoo_bottle", "btad", "visa", "mvtec_ad"]
+    yolo_annotation_readiness: "PROXY_ONLY (Mendeley CC BY 4.0 covers blow-molded bottles rather than arbitrary injection-molded parts; archive download Cloudflare-gated/not downloaded)"
+    patchcore_readiness: "PROXY_ONLY (VisA capsules + BTAD 01/02/03 prepared locally under CC BY 4.0 / CC BY-SA 4.0 as industrial proxies; proxy-only PatchCore banks are never target-SKU accuracy claims)"
+    limitations: "3,242 prepared PatchCore images (VisA capsules 702 + BTAD 470+629+1,441=2,540) tagged PROXY_ONLY; no dedicated general injection-molded plastic part dataset exists locally. Proxy models never prove target-SKU accuracy."
+  electronic_pcbs:
+    coverage_status: "DATASET_PENDING_APPROVAL"
+    primary_datasets: ["visa", "deeppcb", "mvtec_ad"]
+    yolo_annotation_readiness: "LIMITED_RESEARCH_ONLY (DeepPCB not approved/downloaded; VisA PCB1-4 mask-derived YOLO boxes prepared and validator-clean: 839 train / 34 val / 53 test images, but no defect-specific YOLO training/fine-tuning performed; COCO yolo26s.pt is not a defect model)"
+    patchcore_readiness: "READY_FOR_DOWNLOADED_PCB_PROFILES (VisA PCB1-4 prepared: 4,314 images; approved PatchCore banks cover each PCB profile separately; no YOLO defect model)"
+    limitations: "DeepPCB GitHub MIT file covers code only, not dataset images; VisA-derived YOLO boxes are validation-only (no fine-tuning). Product-family readiness stays honest about missing YOLO defect model."
+  textile_fabric:
+    coverage_status: "DATASET_PENDING_APPROVAL"
+    primary_datasets: ["aitex", "mvtec_ad"]
+    yolo_annotation_readiness: "LIMITED_NC_ND (AITEX masks CC BY-NC-ND 4.0 prohibit external redistribution of derived image sets; not approved/downloaded)"
+    patchcore_readiness: "DATASET_PENDING_APPROVAL (AITEX 140 good / 105 defect & MVTec carpet/leather are non-commercial only; not approved/downloaded)"
+    limitations: "0 local images downloaded. No commercial-friendly textile defect dataset cleared yet; AITEX is CC BY-NC-ND 4.0; no approved dataset/model for this family."
+  bottles_packaging:
+    coverage_status: "DATASET_PENDING_APPROVAL"
+    primary_datasets: ["plastic_shampoo_bottle", "mvtec_ad", "visa"]
+    yolo_annotation_readiness: "BLOCKED_DOWNLOAD (Plastic Shampoo Bottle Mendeley CC BY 4.0 expected SHA-256 530f60bbc145c839b143542ec3793024792393067c87879d52e8f9c769f18506; archive not downloaded due to Cloudflare-gated endpoint)"
+    patchcore_readiness: "BLOCKED_DOWNLOAD (no family-tagged prepared dataset; VisA capsules proxy dataset is prepared under plastic_products only; MVTec AD non-commercial/not approved)"
+    limitations: "0 local images downloaded for bottles_packaging. Approved Plastic Shampoo Bottle archive is Cloudflare-gated; manual browser download + SHA-256 verification required before preparation."

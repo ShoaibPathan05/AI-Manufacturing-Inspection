@@ -1,0 +1,22 @@
+{
+  "_template_only": true,
+  "model_id": "yolo-metal-surface-baseline",
+  "model_version": "0.1.0",
+  "model_type": "yolo_known_defect",
+  "artifact_format": "onnx",
+  "product_families": ["metal_components"],
+  "product_profiles": [],
+  "camera_views": [],
+  "framework_version": "ultralytics-8.3-onnxruntime-1.22",
+  "input_dimensions": { "width": 640, "height": 640 },
+  "preprocessing_version": "exif-rgb-v1",
+  "defect_class_mapping": { "0": "scratch", "1": "crack", "2": "dent", "3": "hole" },
+  "dataset_version": "pending-verified-dataset",
+  "training_date": "2026-12-18T00:00:00Z",
+  "validation_metrics": {},
+  "calibrated_thresholds": { "confidence_threshold": 0.25, "iou_threshold": 0.50 },
+  "artifact_checksum": "0000000000000000000000000000000000000000000000000000000000000000",
+  "artifact_path": "weights/metal_components/v0.1.0/best.onnx",
+  "status": "draft",
+  "notes": "TEMPLATE ONLY — populate only from a real validated training run."
+}

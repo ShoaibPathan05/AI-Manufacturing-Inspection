@@ -1,6 +1,6 @@
 # AI / ML Implementation Plan
 
-- **Owner**: Developer 1 — Backend Developer 1 (AI/ML & Computer Vision)
+- **Owner**: Developer 1 — Shoaib Pathan (AI/ML Integration Lead; *no separate third AI/ML developer — actual model implementation/behavior requires later technical verification*)
 - **Progress Status**: `NOT STARTED` (Planning Phase)
 
 ---
@@ -9,7 +9,7 @@
 
 1. Identify and validate a suitable manufacturing surface-defect dataset within the first 2 hours.
 2. Build a clean, deterministic image preprocessing and defect detection/localization/classification pipeline in `ai-model/`.
-3. Expose a lightweight Python inference module that Developer 2's backend can call seamlessly.
+3. Expose a lightweight Python inference module that Backend (`backend/`, Developer 1 — Shoaib Pathan) can call seamlessly.
 4. Validate detection accuracy and latency on real clean and defective product images without fabricating results.
 
 ---
@@ -31,7 +31,7 @@
 ## 3. Dependencies
 
 - Team confirmation of Python version and AI/ML stack in [../04_TECH_STACK.md](../04_TECH_STACK.md).
-- Agreement on inference output JSON schema with Developer 2 and Developer 3 ([../05_SYSTEM_ARCHITECTURE.md](../05_SYSTEM_ARCHITECTURE.md), [../backend/API_INTEGRATION.md](../backend/API_INTEGRATION.md)).
+- Agreement on inference output JSON schema between Developer 1 (Shoaib Pathan) and Developer 2 (Frontend Developer) ([../05_SYSTEM_ARCHITECTURE.md](../05_SYSTEM_ARCHITECTURE.md), [../backend/API_INTEGRATION.md](../backend/API_INTEGRATION.md)). *(Actual model outputs remain unverified until tested.)*
 - Available local/Colab compute (GPU preferred for fast fine-tuning; CPU acceptable for pretrained inference).
 
 ---

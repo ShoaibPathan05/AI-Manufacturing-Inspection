@@ -1,6 +1,6 @@
 # UI Components & Integration Inventory (`PROPOSED`)
 
-- **Owner**: Developer 3 — Frontend Developer
+- **Owner**: Developer 2 — Frontend Developer *(corrected from legacy Developer 3 numbering)*
 - **Progress Status**: `PLANNED`
 
 ---

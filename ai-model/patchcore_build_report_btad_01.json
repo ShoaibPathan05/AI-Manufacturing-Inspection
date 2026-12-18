@@ -1,0 +1,43 @@
+{
+  "btad_01": {
+    "model_id": "patchcore-btad-01-top-down",
+    "model_version": "v1.0.0",
+    "artifact_path": "patchcore_artifacts/btad_01/memory_bank.npz",
+    "artifact_checksum": "57800cdcb538653b5ae8500929a2634a956e2eea78724614fe6547a0a3e9865f",
+    "build_seconds": 196.6,
+    "status": "approved",
+    "dataset_version": "btad-v1-01",
+    "product_families": [
+      "plastic_products"
+    ],
+    "product_profiles": [
+      "btad_01"
+    ],
+    "camera_views": [
+      "top_down"
+    ],
+    "calibrated_thresholds": {
+      "anomaly_threshold": 0.4
+    },
+    "validation_metrics": {
+      "calibrated_on": "validation",
+      "calibrated_threshold": 0.4,
+      "validation_f1": 1.0,
+      "validation_precision": 1.0,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0,
+      "test_total_images": 36,
+      "image_auroc": 0.9636,
+      "pixel_auroc": 0.9547,
+      "pro_score": 0.6433,
+      "image_precision": 0.9583,
+      "image_recall": 0.92,
+      "image_f1": 0.9388,
+      "false_positive_rate": 0.0909,
+      "false_negative_rate": 0.08,
+      "mean_latency_ms": 4849.94,
+      "p95_latency_ms": 6968.99
+    },
+    "total_seconds": 739.42
+  }
+}

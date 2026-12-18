@@ -1,36 +1,37 @@
 # 13 — Testing Plan & Verification Checklists
 
-> **Ownership**: Shared (`Developer 1`: AI tests, `Developer 2`: Backend tests, `Developer 3`: Frontend tests, All: E2E)  
+> **Ownership**: Shared (`Developer 1 — Shoaib Pathan`: AI/ML verification + Backend tests; `Developer 2`: Frontend tests; Both: E2E)  
 > **Rule**: Never check off a test or report it as passing unless it was actually executed after the final edit and observed to pass.
 
 ---
 
-## 1. AI / ML Testing (`tests/ai-tests/` — Developer 1)
+## 1. AI / ML Verification (`ai-model/tests/` — Developer 1: Shoaib Pathan)
 
-- [ ] Model loads cleanly from configured `MODEL_PATH` without runtime errors.
-- [ ] Preprocessing handles `.jpg`, `.png`, `.webp`, grayscale, RGBA, and EXIF-rotated images.
-- [ ] Corrupted/invalid image input raises a controlled error instead of crashing the process.
-- [ ] Clean/defect-free sample image returns `defects: []` (or zero defects above confidence threshold).
-- [ ] Defective sample images return valid `defect_type`, `confidence` in `[0, 1]`, and `bbox` within `[0, image_width]` / `[0, image_height]`.
-- [ ] Inference output strictly matches the agreed JSON contract (`docs/05_SYSTEM_ARCHITECTURE.md`).
-- [ ] Inference latency measured and recorded on demo hardware.
+Category A (unit & synthetic pipeline verification) passed (**`15 passed, 0 failed, 0 skipped`**); Category B (real Colab GPU fine-tuned `YOLO26s` + `WideResNet50-2` PatchCore evaluation on held-out `VisA`/`BTAD`/`Plastic Shampoo Bottle`) awaits full dataset archive completion + Colab execution:
 
----
-
-## 2. Backend Testing (`tests/backend-tests/` — Developer 2)
-
-- [ ] `GET /api/health` returns `200 OK` with DB and AI model status.
-- [ ] `POST /api/inspect` rejects non-image files (`400`) and oversized uploads (`413`).
-- [ ] `POST /api/inspect` accepts valid image upload, persists DB records (`products`, `inspections`, `defect_results`, `inspection_reports`), and returns `200`/`201`.
-- [ ] Quality Score calculation stays strictly bounded in `[0, 100]` for zero defects, single defects, and many defects.
-- [ ] `PASS`/`FAIL` decision matches threshold and critical-defect rules.
-- [ ] `GET /api/inspections` supports filtering (`status`, `defect_type`, `search`) and pagination.
-- [ ] `GET /api/inspections/{id}` and `GET /api/reports/{inspection_id}` return `404` for unknown IDs.
-- [ ] Report download/export endpoint generates readable output without path traversal issues.
+- [x] Multi-product profiles (`6` families + extensibility), defect taxonomy (`taxonomy.py`), manifest SHA-256 verification, strict PatchCore product/view isolation, and version rollback pass cleanly.
+- [x] Dataset license/annotation/duplicate-leakage validators (`yolo_validator.py`, `patchcore_validator.py`) reject missing files, out-of-bounds boxes, `train/good` contamination, and SHA-256/dHash leakage.
+- [x] Preprocessing (`preprocessing.py`), ONNX Runtime `YOLO26s` `[1, 300, 6]` & `[4+nc, N]` decoder (`_decode_predictions` + `letterbox_rgb`), `mask_to_yolo_bboxes()` justification rules, approved `BTAD`/`VisA`/`Shampoo Bottle` split preparation & SHA-256/dHash leakage guards (`prepare_approved.py`), `WideResNet50-2` ONNX extractor contract (`backbone_onnx.py`), validation-calibration->test evaluator (`calibrate_and_evaluate_patchcore_bank`), Colab Free T4 notebook verification, 6-family `public_catalog.py` coverage honesty, `mAP@50` / `mAP@50-95` evaluator, calibration (`mm_per_px`), and feedback curation pass (`15 passed`).
+- [ ] Real trained YOLO (`best.pt` / `.onnx`) and real Anomalib PatchCore checkpoints evaluated on untouched industrial test splits (`ai-model/docs/MODEL_EVALUATION_REPORT.md`).
 
 ---
 
-## 3. Frontend Testing (`tests/frontend-tests/` — Developer 3)
+## 2. Backend Testing (`backend/tests/` — Developer 1: Shoaib Pathan)
+
+Verified in `backend/tests/` against PostgreSQL 16 (`manufacturing_inspection_test`) using `app.dependency_overrides` for isolated storage (`tmp_path`) and explicit AI/ML test doubles (`[IMPLEMENTED]` / `[VERIFIED]` for backend behavior; live `ai-model/` weights and live Supabase remain blocked externally):
+
+- [x] `GET /health` returns `200 OK` with PostgreSQL connectivity (`database: "connected"`), request ID, and envelope metadata.
+- [x] Product CRUD & `REF-01` reference uploads (`GET/POST /api/v1/products`, `GET/PATCH/DELETE /api/v1/products/{product_id}`, `POST /api/v1/products/{product_id}/reference-images`) validate multipart `images`, enforce MIME/magic/decode/size limits, and preserve `not_ready` status without silent readiness promotion.
+- [x] `POST /api/v1/inspections` rejects non-image files, MIME/extension spoofing, oversized uploads, and unsupported `ip_camera` sources, accepts valid image uploads, persists PostgreSQL records, dispatches processing, and returns `202 Accepted`.
+- [x] Quality Score calculation stays strictly bounded in `[0, 100]` (`backend/app/services/quality_rules/engine.py`) and enforces configurable `PASS` / `FAIL` / `MANUAL_REVIEW` thresholds, severity penalties, critical-defect fail overrides, and unknown-anomaly escalation.
+- [x] `GET /api/v1/inspections` and `GET /api/v1/batches` support filtering and pagination envelopes; `GET /api/v1/inspections/{id}` and `GET /api/v1/reports/{report_id}` return `404` for unknown IDs.
+- [x] Human Review (`POST /api/v1/inspections/{id}/review`, `GET /api/v1/inspections/{id}/reviews`, `GET /api/v1/feedback-dataset`), Root Cause (`GET /api/v1/inspections/{id}/root-cause`), Dashboard (`GET /api/v1/dashboard/overview`), Analytics (`GET /api/v1/analytics/defects`), and Predictive Quality (`GET /api/v1/analytics/predictive-quality`) enforce honest unavailable/sufficiency gates and immutable audit history.
+- [x] ReportLab PDF generation (`POST /api/v1/reports`, `GET /api/v1/reports/{report_id}`), approved `YOLO26s` + `PatchCore` registry orchestration & incompatible-family `MANUAL_REVIEW` fallback (`test_approved_model_registry_integration.py`), 4-bucket Supabase mock routing + `0003` PostgreSQL metadata, signed local download URLs (`GET /api/v1/storage/{storage_key}`), and 12-step public-dataset demo (`GET /api/v1/product-families`, `GET /api/v1/demo/samples`, `run_public_demo_e2e.py`) pass cleanly (**`65 passed, 0 failed, 0 skipped`** on `manufacturing_inspection_test`).
+- [ ] Live end-to-end backend + real `ai-model/` (YOLO + PatchCore weights) + live Supabase + frontend integration verification (pending external model artifacts, cloud credentials, and Dev 2 frontend delivery).
+
+---
+
+## 3. Frontend Testing (`tests/frontend-tests/` — Developer 2: Frontend Developer)
 
 - [ ] Dashboard loads KPIs and recent inspections cleanly (including empty-state UI when DB has 0 records).
 - [ ] Image Upload accepts valid images, displays preview, and blocks invalid file types/oversized files with clear feedback.
@@ -43,7 +44,7 @@
 
 ---
 
-## 4. API Integration Testing (`Developer 2 + Developer 3 + Developer 1`)
+## 4. API Integration Testing (`Developer 1 + Developer 2`)
 
 - [ ] CORS allows Frontend dev origin (`http://localhost:5173` / `:3000`) to call Backend APIs.
 - [ ] Multipart form field names match between Frontend `FormData` and Backend endpoint parameters.
@@ -52,7 +53,7 @@
 
 ---
 
-## 5. End-to-End (E2E) Testing (`All 3 Developers`)
+## 5. End-to-End (E2E) Testing (`Developer 1 + Developer 2`)
 
 - [ ] **E2E-01 (Clean Product Upload)**: Upload defect-free image → AI detects 0 defects → Score high (`PASS`) → Saved in history → Report viewable.
 - [ ] **E2E-02 (Defective Product Upload)**: Upload scratched/cracked/dented image → AI detects & highlights defects → Score reduced (`FAIL`) → Saved in history → Report viewable.

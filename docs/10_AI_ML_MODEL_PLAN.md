@@ -1,6 +1,6 @@
 # 10 — AI / ML Model Plan
 
-> **Owner**: Developer 1 (Backend Developer 1 — AI/ML & Computer Vision)  
+> **Owner**: Developer 1 — Shoaib Pathan (AI/ML Integration Lead; *no separate third AI/ML developer — actual model implementation/behavior requires later technical verification*)  
 > **Status**: `PLANNED` (No dataset downloaded, no model trained, and no accuracy metrics verified yet)
 
 ---

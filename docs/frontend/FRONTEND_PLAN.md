@@ -1,6 +1,6 @@
 # Frontend Implementation Plan
 
-- **Owner**: Developer 3 — Frontend Developer
+- **Owner**: Developer 2 — Frontend Developer *(corrected from legacy Developer 3 numbering)*
 - **Progress Status**: `NOT STARTED` (Planning Phase)
 
 ---
@@ -34,7 +34,7 @@
 
 - Confirmation of frontend stack in [../04_TECH_STACK.md](../04_TECH_STACK.md).
 - Frozen API contract in [../09_API_DOCUMENTATION.md](../09_API_DOCUMENTATION.md) so UI can build with realistic mock JSON before Backend finishes.
-- Backend media URLs and CORS configuration from Developer 2.
+- Backend media URLs and CORS configuration from Developer 1 (Shoaib Pathan — Backend).
 
 ---
 

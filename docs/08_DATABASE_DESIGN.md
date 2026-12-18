@@ -1,6 +1,6 @@
 # 08 — Database Design (`PROPOSED`)
 
-> **Owner**: Developer 2 (Backend Developer 2 — Backend & Database)  
+> **Owner**: Developer 1 — Shoaib Pathan (Backend & Database) *(Legacy draft superseded by [docs/backend/BACKEND_ARCHITECTURE.md](backend/BACKEND_ARCHITECTURE.md) and [docs/shared/API_CONTRACT.md](shared/API_CONTRACT.md))*  
 > **Status**: `PROPOSED` (No database or ORM models implemented yet)
 
 ---
