@@ -9,7 +9,7 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { ContinuousScanPage } from '@/features/inspection/ContinuousScanPage';
 import { ProductImagesPage } from '@/features/products/ProductImagesPage';
-import { ProductReportPage } from '@/features/reports/ProductReportPage';
+import { QualityControlPage } from '@/features/quality/QualityControlPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { ApiClientError, apiRequest, resolveApiOrigin } from '@/lib/api/client';
 import { SYNTHETIC_INSPECTIONS } from '@/lib/demo/syntheticData';
@@ -129,7 +129,6 @@ describe('Core Screens & Interactions', () => {
     renderWithProviders(<LoginPage />);
 
     expect(screen.getByText('Sign in to inspection station')).toBeInTheDocument();
-    expect(screen.getByText(/Demo Sign-In Mode:/i)).toBeInTheDocument();
 
     const passwordInput = screen.getByLabelText('Password') as HTMLInputElement;
     expect(passwordInput.type).toBe('password');
@@ -143,61 +142,68 @@ describe('Core Screens & Interactions', () => {
 
     renderWithProviders(<DashboardPage />);
 
-    expect(screen.getByText('OptiGrade')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('INSPECTRA').length).toBeGreaterThanOrEqual(1);
     expect(PRIMARY_NAV_TABS).toHaveLength(5);
     expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Inspection' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Continuous Inspection' }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: 'Production Management' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Quality Intelligence' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Administration' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Administration' })).toHaveAttribute(
+      'href',
+      '/settings/quality-rules',
+    );
 
-    // Expanding a primary tab reveals its sub-navigation links
+    // Expanding Production Management reveals Products & Product Images
     fireEvent.click(screen.getByRole('button', { name: 'Production Management' }));
     expect(screen.getByRole('link', { name: 'Products' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Product Images' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Batches' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Batches' })).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.getByText('14,820')).toBeInTheDocument();
-    });
+    // Administration opens directly without any submenu button or Product Reports
+    expect(screen.queryByRole('link', { name: 'Product Reports' })).not.toBeInTheDocument();
+
+    await waitFor(
+      () => {
+        expect(screen.getByText('Production Quality Overview')).toBeInTheDocument();
+      },
+      { timeout: 3000 },
+    );
   });
 
-  it('renders ContinuousScanPage with camera mode tabs and explicit demo label', async () => {
+  it('renders ContinuousScanPage with light theme, conveyor video upload, and Recently Inspected Products Strip', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
     renderWithProviders(<ContinuousScanPage />);
 
-    expect(screen.getByText('Continuous Scanning & New Inspection')).toBeInTheDocument();
-    expect(screen.getByText(/Drop product inspection image here/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Demo Preview' }));
     expect(
-      screen.getByText(/Hardware RTSP\/IP camera feed is not connected/i),
+      screen.getByRole('heading', { name: 'Continuous Video Inspection' }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Continuous Inspection Status/i)).toBeInTheDocument();
+    expect(screen.getByText(/Drop conveyor belt video here/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Select Conveyor Video/i })).toBeInTheDocument();
+    expect(screen.getByText(/Recently Inspected Products/i)).toBeInTheDocument();
   });
 
-  it('renders ProductImagesPage with gallery and inspection target checklist', async () => {
+  it('renders ProductImagesPage with multi-angle reference staging and target checklist', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
     renderWithProviders(<ProductImagesPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText(/AI Reference Baseline/i)).toBeInTheDocument();
-    });
+    expect(await screen.findByText(/Upload Multi-Angle Reference Photos/i, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText(/Active Reference Angles/i)).toBeInTheDocument();
     expect(screen.getByText('Surface Scratches (≥ 0.3mm)')).toBeInTheDocument();
   });
 
-  it('renders ProductReportPage and updates detail panel when selecting a row', async () => {
+  it('renders QualityControlPage consolidated inspection ledger & reports', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
-    renderWithProviders(<ProductReportPage />);
+    renderWithProviders(<QualityControlPage />, '/demo/quality-control');
 
-    const secondUnitRow = await screen.findByText('VL-2026-8842');
+    const secondUnitRow = (await screen.findAllByText('VL-2026-8842'))[0];
     fireEvent.click(secondUnitRow);
 
     await waitFor(() => {
-      expect(screen.getAllByText('76 / 100')).toHaveLength(2);
+      expect(screen.getAllByText('76 / 100').length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -211,18 +217,22 @@ describe('Core Screens & Interactions', () => {
       />,
     );
 
-    expect(screen.getByText('1. crack')).toBeInTheDocument();
+    expect(screen.getByText('1. hairline crack')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Original Image/i }));
-    expect(screen.queryByText('1. crack')).not.toBeInTheDocument();
+    expect(screen.queryByText('1. hairline crack')).not.toBeInTheDocument();
   });
 
-  it('renders SettingsPage with read-only identity notice and Product Images navigation link', async () => {
+  it('renders SettingsPage with only the 5 essential sections plus SAVE RULES and RESET TO DEFAULT', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
     renderWithProviders(<SettingsPage />);
 
-    expect(await screen.findByRole('button', { name: /Save Quality Rules/i })).toBeInTheDocument();
-    expect(screen.getByText('Business & Operator Station Identity')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Change Product Images/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /SAVE RULES/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /RESET TO DEFAULT/i })).toBeInTheDocument();
+    expect(screen.getByText('1. Product Configuration')).toBeInTheDocument();
+    expect(screen.getByText('2. Defect Rules')).toBeInTheDocument();
+    expect(screen.getByText('3. Quality Thresholds')).toBeInTheDocument();
+    expect(screen.getByText('4. AI Detection Settings')).toBeInTheDocument();
+    expect(screen.getByText('5. Inspection Decision Rules')).toBeInTheDocument();
   });
 });

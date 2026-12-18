@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/providers';
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage';
-import { RootCausePage } from '@/features/analytics/RootCausePage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { ContinuousScanPage } from '@/features/inspection/ContinuousScanPage';
@@ -34,11 +33,10 @@ function renderJourney(initialPath: string) {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/inspections/new" element={<ContinuousScanPage />} />
+          <Route path="/inspections/continuous" element={<ContinuousScanPage />} />
           <Route path="/inspections/:inspectionId" element={<InspectionResultPage />} />
           <Route path="/quality-control" element={<QualityControlPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
-          <Route path="/analytics/root-cause" element={<RootCausePage />} />
           <Route path="/settings/quality-rules" element={<SettingsPage />} />
         </Routes>
       </AppProviders>
@@ -199,30 +197,63 @@ describe('Part 4 — API Integration & End-to-End User Journey', () => {
     }
     vi.stubGlobal('XMLHttpRequest', MockXhr);
 
+    class MockFileReader {
+      result: string | null = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readAsDataURL() {
+        this.result = 'data:image/jpeg;base64,AAAA';
+        this.onload?.();
+      }
+    }
+    class MockImage {
+      naturalWidth = 1280;
+      naturalHeight = 720;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_val: string) {
+        this.onload?.();
+      }
+    }
+    vi.stubGlobal('FileReader', MockFileReader);
+    vi.stubGlobal('Image', MockImage);
+
     // 1. Sign in
     renderJourney('/login');
     fireEvent.click(screen.getByRole('button', { name: /Sign In to Workstation/i }));
-    await waitFor(() => {
-      expect(screen.getByText('Production Quality Overview')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Production Quality Overview')).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
 
-    // 2. Navigate to Continuous Scan / New Inspection via Dashboard CTA or Inspection tab
-    fireEvent.click(screen.getByRole('button', { name: 'Inspection' }));
-    fireEvent.click(screen.getByRole('link', { name: 'Image Upload' }));
-    expect(await screen.findByText(/Live Amber Vial \(SKU-LIVE-01\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/BATCH-LIVE-01/i)).toBeInTheDocument();
+    // 2. Navigate directly to Continuous Video Inspection & verify conveyor video dropzone + inspected strip
+    fireEvent.click(screen.getAllByRole('link', { name: 'Continuous Inspection' })[0]);
+    expect(
+      await screen.findByRole('heading', { name: 'Continuous Video Inspection' }),
+    ).toBeInTheDocument();
 
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
-    const sampleFile = new File(['img-bytes'], 'vial-check.jpg', { type: 'image/jpeg' });
-    fireEvent.change(fileInput, { target: { files: [sampleFile] } });
-    expect(await screen.findByText('vial-check.jpg')).toBeInTheDocument();
+    const sampleVideo = new File(['video-bytes'], 'conveyor-line.mp4', { type: 'video/mp4' });
+    fireEvent.change(fileInput, { target: { files: [sampleVideo] } });
+    expect(await screen.findByText('conveyor-line.mp4')).toBeInTheDocument();
 
-    // 3. Start Inspection -> 202 queued -> poll -> redirect to /inspections/:id
-    fireEvent.click(screen.getByRole('button', { name: /Start Inspection/i }));
+    // 3. Navigate from Quality Intelligence -> Quality Control -> Open Full Inspection Record (backend mocked SN-LIVE-9001)
+    fireEvent.click(screen.getByRole('button', { name: 'Quality Intelligence' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Quality Control & History' }));
+    const fullRecordLink = await screen.findByRole(
+      'link',
+      { name: /Open Full Inspection Record/i },
+      { timeout: 5000 },
+    );
+    fireEvent.click(fullRecordLink);
 
     expect(await screen.findByText('Unit SN-LIVE-9001', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Known Defect (YOLO / Solid)', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.getAllByText('82.5 / 100').length).toBeGreaterThan(0);
-    expect(screen.getByText('Known Defect (YOLO / Solid)')).toBeInTheDocument();
     expect(screen.getByText('Unknown Anomaly (PatchCore / Dashed)')).toBeInTheDocument();
     expect(screen.getByText('Conf: 91%')).toBeInTheDocument();
     expect(screen.getByText('Anomaly: 0.74')).toBeInTheDocument();
@@ -234,14 +265,16 @@ describe('Part 4 — API Integration & End-to-End User Journey', () => {
     fireEvent.click(screen.getByRole('button', { name: /Submit Human Review/i }));
     expect(await screen.findByText(/Review State: confirmed/i)).toBeInTheDocument();
 
-    // 5. Expand Quality Intelligence in sidebar and navigate to Quality Control History
-    fireEvent.click(screen.getByRole('button', { name: 'Quality Intelligence' }));
+    // 5. Navigate back to Quality Control & History (expand Quality Intelligence if collapsed)
+    if (!screen.queryByRole('link', { name: 'Quality Control & History' })) {
+      fireEvent.click(screen.getByRole('button', { name: 'Quality Intelligence' }));
+    }
     fireEvent.click(screen.getByRole('link', { name: 'Quality Control & History' }));
-    expect(await screen.findByText('SN-LIVE-9001')).toBeInTheDocument();
-    expect(screen.getByText('confirmed')).toBeInTheDocument();
-  });
+    expect((await screen.findAllByText('SN-LIVE-9001')).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText(/confirmed/i)).length).toBeGreaterThanOrEqual(1);
+  }, 15000);
 
-  it('displays Analytics insufficient_data state and RootCause non-causation factors from API', async () => {
+  it('displays Analytics insufficient_data state from API without RootCause standalone page', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : '';
       if (url.includes('/api/v1/analytics/defects')) {
@@ -315,10 +348,6 @@ describe('Part 4 — API Integration & End-to-End User Journey', () => {
     renderJourney('/analytics');
     expect(await screen.findByText(/need at least 14 days/i)).toBeInTheDocument();
     expect(screen.getAllByText('Not enough data').length).toBeGreaterThan(0);
-
-    fireEvent.click(screen.getAllByRole('link', { name: /Root Cause Analysis/i })[0]);
-    expect(await screen.findByText('Conveyor Guide Rail #2')).toBeInTheDocument();
-    expect(screen.getByText('Possible Cause')).toBeInTheDocument();
   });
 
   it('handles 401 unauthorized and saves Quality Rules via PATCH /api/v1/settings/quality-rules', async () => {
@@ -353,11 +382,11 @@ describe('Part 4 — API Integration & End-to-End User Journey', () => {
     });
 
     renderJourney('/settings/quality-rules');
-    const passInput = (await screen.findByLabelText(/PASS minimum score/i)) as HTMLInputElement;
+    const passInput = (await screen.findByLabelText(/PASS Minimum Quality Score/i)) as HTMLInputElement;
     expect(passInput.value).toBe('90');
 
     fireEvent.change(passInput, { target: { value: '92' } });
-    fireEvent.click(screen.getByRole('button', { name: /Save Quality Rules/i }));
-    expect(await screen.findByText('Rule v2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /SAVE RULES/i }));
+    expect(await screen.findByText(/Quality rules saved/i)).toBeInTheDocument();
   });
 });

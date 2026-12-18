@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui';
+import { useModalEntrance } from '@/lib/animations/gsapMotion';
 import { productFormSchema, type ProductFormValues } from '@/lib/schemas/forms';
 import type { Product } from '@/types';
 
@@ -164,6 +165,10 @@ export function ProductFormModal({
   onSubmit: (values: ProductFormValues) => Promise<void> | void;
   onClose: () => void;
 }) {
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalEntrance(open, backdropRef, panelRef);
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -179,6 +184,7 @@ export function ProductFormModal({
 
   return (
     <div
+      ref={backdropRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
@@ -188,6 +194,7 @@ export function ProductFormModal({
       }}
     >
       <div
+        ref={panelRef}
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-card border border-outline-subtle bg-surface-card p-6 shadow-elevated"
         onClick={(e) => e.stopPropagation()}
       >

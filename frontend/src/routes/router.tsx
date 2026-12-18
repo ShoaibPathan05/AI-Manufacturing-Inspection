@@ -1,8 +1,11 @@
 import { lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
-import { RequireAuth, RequireRole } from './guards';
+import { RequireAuth, RequireDemoSession, RequireRole } from './guards';
 import { RouteSuspense } from './RouteSuspense';
 
+const HomePage = lazy(() =>
+  import('@/features/home/HomePage').then((m) => ({ default: m.HomePage })),
+);
 const LoginPage = lazy(() =>
   import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
@@ -20,12 +23,6 @@ const ProductDetailPage = lazy(() =>
 );
 const ProductImagesPage = lazy(() =>
   import('@/features/products/ProductImagesPage').then((m) => ({ default: m.ProductImagesPage })),
-);
-const BatchesPage = lazy(() =>
-  import('@/features/batches/BatchesPage').then((m) => ({ default: m.BatchesPage })),
-);
-const BatchDetailPage = lazy(() =>
-  import('@/features/batches/BatchDetailPage').then((m) => ({ default: m.BatchDetailPage })),
 );
 const ContinuousScanPage = lazy(() =>
   import('@/features/inspection/ContinuousScanPage').then((m) => ({
@@ -45,23 +42,127 @@ const QualityControlPage = lazy(() =>
 const AnalyticsPage = lazy(() =>
   import('@/features/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })),
 );
-const RootCausePage = lazy(() =>
-  import('@/features/analytics/RootCausePage').then((m) => ({ default: m.RootCausePage })),
-);
-const ProductReportPage = lazy(() =>
-  import('@/features/reports/ProductReportPage').then((m) => ({ default: m.ProductReportPage })),
-);
 const SettingsPage = lazy(() =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
-const CameraSettingsPage = lazy(() =>
-  import('@/features/settings/CameraSettingsPage').then((m) => ({
-    default: m.CameraSettingsPage,
-  })),
-);
+
+function buildAppRoutes(isDemoPrefix = false) {
+  const base = isDemoPrefix ? '/demo' : '';
+  return [
+    {
+      path: `${base}/dashboard`,
+      element: (
+        <RouteSuspense>
+          <DashboardPage />
+        </RouteSuspense>
+      ),
+    },
+    {
+      path: `${base}/product-images`,
+      element: (
+        <RouteSuspense>
+          <ProductImagesPage />
+        </RouteSuspense>
+      ),
+    },
+    {
+      path: `${base}/product-report`,
+      element: <Navigate to={`${base}/quality-control?tab=reports`} replace />,
+    },
+    {
+      path: `${base}/products`,
+      element: (
+        <RouteSuspense>
+          <ProductsPage />
+        </RouteSuspense>
+      ),
+    },
+    {
+      path: `${base}/products/new`,
+      element: (
+        <RouteSuspense>
+          <ProductFormPage />
+        </RouteSuspense>
+      ),
+    },
+    {
+      path: `${base}/products/:productId`,
+      element: (
+        <RouteSuspense>
+          <ProductDetailPage />
+        </RouteSuspense>
+      ),
+    },
+    {
+      path: `${base}/inspections`,
+      element: <Navigate to={`${base}/inspections/continuous`} replace />,
+    },
+    {
+      path: `${base}/inspections/new`,
+      element: <Navigate to={`${base}/inspections/continuous`} replace />,
+    },
+    {
+      path: `${base}/inspections/continuous`,
+      element: (
+        <RouteSuspense>
+          <ContinuousScanPage />
+        </RouteSuspense>
+      ),
+    },
+    {
+      path: `${base}/inspections/:inspectionId`,
+      element: (
+        <RouteSuspense>
+          <InspectionResultPage />
+        </RouteSuspense>
+      ),
+    },
+    {
+      path: `${base}/quality-control`,
+      element: (
+        <RouteSuspense>
+          <QualityControlPage />
+        </RouteSuspense>
+      ),
+    },
+    {
+      path: `${base}/analytics`,
+      element: (
+        <RouteSuspense>
+          <AnalyticsPage />
+        </RouteSuspense>
+      ),
+    },
+    {
+      path: `${base}/reports`,
+      element: <Navigate to={`${base}/quality-control?tab=reports`} replace />,
+    },
+    {
+      element: <RequireRole allowedRoles={['admin', 'supervisor']} title="Station Settings" />,
+      children: [
+        {
+          path: `${base}/settings/quality-rules`,
+          element: (
+            <RouteSuspense>
+              <SettingsPage />
+            </RouteSuspense>
+          ),
+        },
+      ],
+    },
+  ];
+}
 
 export const router = createBrowserRouter(
   [
+    {
+      path: '/',
+      element: (
+        <RouteSuspense>
+          <HomePage />
+        </RouteSuspense>
+      ),
+    },
     {
       path: '/login',
       element: (
@@ -71,149 +172,24 @@ export const router = createBrowserRouter(
       ),
     },
     {
-      element: <RequireAuth />,
+      path: '/demo',
+      element: <RequireDemoSession />,
       children: [
         {
-          path: '/',
-          element: <Navigate to="/dashboard" replace />,
+          index: true,
+          element: <Navigate to="/demo/dashboard" replace />,
         },
+        ...buildAppRoutes(true),
         {
-          path: '/dashboard',
-          element: (
-            <RouteSuspense>
-              <DashboardPage />
-            </RouteSuspense>
-          ),
+          path: '*',
+          element: <Navigate to="/demo/dashboard" replace />,
         },
-        {
-          path: '/product-images',
-          element: (
-            <RouteSuspense>
-              <ProductImagesPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/product-report',
-          element: (
-            <RouteSuspense>
-              <ProductReportPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/products',
-          element: (
-            <RouteSuspense>
-              <ProductsPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/products/new',
-          element: (
-            <RouteSuspense>
-              <ProductFormPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/products/:productId',
-          element: (
-            <RouteSuspense>
-              <ProductDetailPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/batches',
-          element: (
-            <RouteSuspense>
-              <BatchesPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/batches/:batchId',
-          element: (
-            <RouteSuspense>
-              <BatchDetailPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/inspections',
-          element: <Navigate to="/inspections/new" replace />,
-        },
-        {
-          path: '/inspections/new',
-          element: (
-            <RouteSuspense>
-              <ContinuousScanPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/inspections/:inspectionId',
-          element: (
-            <RouteSuspense>
-              <InspectionResultPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/quality-control',
-          element: (
-            <RouteSuspense>
-              <QualityControlPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/analytics',
-          element: (
-            <RouteSuspense>
-              <AnalyticsPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/analytics/root-cause',
-          element: (
-            <RouteSuspense>
-              <RootCausePage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          path: '/reports',
-          element: (
-            <RouteSuspense>
-              <ProductReportPage />
-            </RouteSuspense>
-          ),
-        },
-        {
-          element: <RequireRole allowedRoles={['admin', 'supervisor']} title="Station Settings" />,
-          children: [
-            {
-              path: '/settings/quality-rules',
-              element: (
-                <RouteSuspense>
-                  <SettingsPage />
-                </RouteSuspense>
-              ),
-            },
-            {
-              path: '/settings/cameras',
-              element: (
-                <RouteSuspense>
-                  <CameraSettingsPage />
-                </RouteSuspense>
-              ),
-            },
-          ],
-        },
+      ],
+    },
+    {
+      element: <RequireAuth />,
+      children: [
+        ...buildAppRoutes(false),
         {
           path: '*',
           element: <Navigate to="/dashboard" replace />,

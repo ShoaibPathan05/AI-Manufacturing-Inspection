@@ -8,6 +8,7 @@ import {
   Layers,
   XCircle,
 } from 'lucide-react';
+import { useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bar,
@@ -31,12 +32,11 @@ import {
   StatCard,
   type DataTableColumn,
 } from '@/components/ui';
+import { useAppPath } from '@/hooks/useAppPath';
 import { useBatches, useDashboardOverview } from '@/hooks/useApiQueries';
 import { useDemoMode } from '@/hooks/useDemoMode';
-import {
-  SYNTHETIC_BATCHES,
-  SYNTHETIC_DASHBOARD_OVERVIEW,
-} from '@/lib/demo/syntheticData';
+import { useWorkspaceFallback } from '@/hooks/useWorkspaceData';
+import { useChartReveal, useScopedEntrance } from '@/lib/animations/gsapMotion';
 import { formatLocalTimestamp, formatMetric } from '@/lib/utils/format';
 import type { Inspection } from '@/types';
 
@@ -44,17 +44,35 @@ const DEFECT_BAR_COLORS = ['#004526', '#9B4500', '#BA1A1A', '#4E6354'];
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const appPath = useAppPath();
   const { demoPreviewEnabled } = useDemoMode();
+  const scopeRef = useRef<HTMLDivElement>(null);
 
   const overviewQuery = useDashboardOverview();
   const batchesQuery = useBatches({ page: 1, page_size: 5 });
 
   const isBackendOffline = overviewQuery.isError;
-  const usingDemo = isBackendOffline && demoPreviewEnabled;
+  const fallback = useWorkspaceFallback(isBackendOffline);
+  const usingDemo = fallback.isDemo && demoPreviewEnabled;
 
-  const overview = overviewQuery.data?.data ?? (usingDemo ? SYNTHETIC_DASHBOARD_OVERVIEW : null);
+  // Compute offline/demo metrics directly from workspace inspections so Overview
+  // always reconciles 1:1 with Production Management -> Products and Quality Control.
+  const overview = overviewQuery.data?.data ?? fallback.overview;
   const batches =
-    batchesQuery.data?.data ?? (batchesQuery.isError && demoPreviewEnabled ? SYNTHETIC_BATCHES : []);
+    batchesQuery.data?.data ??
+    (batchesQuery.isError ? (fallback.workspace?.batches ?? []) : []);
+
+  useScopedEntrance(scopeRef, '.gsap-kpi-card', {
+    y: 10,
+    duration: 0.34,
+    stagger: 0.04,
+    dependencies: [Boolean(overview)],
+  });
+
+  useChartReveal(scopeRef, '.gsap-dashboard-chart', [
+    overview?.total_inspections,
+    overview?.defect_distribution.length,
+  ]);
 
   const recentColumns: DataTableColumn<Inspection>[] = [
     {
@@ -108,13 +126,13 @@ export function DashboardPage() {
         description="Real-time factory inspection metrics, defect breakdown, and active production line status."
         actions={
           <>
-            <Link to="/product-images">
+            <Link to={appPath('/product-images')}>
               <Button variant="secondary">Reference Images</Button>
             </Link>
-            <Link to="/inspections/new">
+            <Link to={appPath('/inspections/continuous')}>
               <Button variant="primary">
                 <Camera className="h-4 w-4" aria-hidden="true" />
-                <span>Continuous Scan</span>
+                <span>Continuous Inspection</span>
               </Button>
             </Link>
           </>
@@ -145,71 +163,83 @@ export function DashboardPage() {
           onRetry={() => overviewQuery.refetch()}
         />
       ) : (
-        <div className="space-y-6">
+        <div ref={scopeRef} className="space-y-6">
           {/* 6 KPI Cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <StatCard
-              label="Total Inspections"
-              value={
-                typeof overview.total_inspections === 'number'
-                  ? overview.total_inspections.toLocaleString()
-                  : 'Not available'
-              }
-              subtext={usingDemo ? 'Synthetic demo count' : 'Verified API total'}
-              icon={<ClipboardCheck className="h-4 w-4" aria-hidden="true" />}
-            />
-            <StatCard
-              label="Pass Rate"
-              value={formatMetric(overview.pass_rate, { suffix: '%', decimals: 1 })}
-              tone="primary"
-              subtext={
-                typeof overview.pass_count === 'number'
-                  ? `${overview.pass_count.toLocaleString()} passed`
-                  : undefined
-              }
-              icon={<CheckCircle2 className="h-4 w-4 text-primary" aria-hidden="true" />}
-            />
-            <StatCard
-              label="Fail Rate"
-              value={formatMetric(overview.fail_rate, { suffix: '%', decimals: 1 })}
-              tone="error"
-              subtext={
-                typeof overview.fail_count === 'number'
-                  ? `${overview.fail_count.toLocaleString()} failed`
-                  : undefined
-              }
-              icon={<XCircle className="h-4 w-4 text-error" aria-hidden="true" />}
-            />
-            <StatCard
-              label="Manual Review"
-              value={
-                typeof overview.manual_review_count === 'number'
-                  ? overview.manual_review_count.toLocaleString()
-                  : 'Not available'
-              }
-              tone="warning"
-              subtext="Pending verification"
-              icon={<AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />}
-            />
-            <StatCard
-              label="Average Quality Score"
-              value={formatMetric(overview.average_quality_score, { suffix: ' / 100', decimals: 1 })}
-              tone="primary"
-              subtext="Rule-engine baseline"
-              icon={<Gauge className="h-4 w-4" aria-hidden="true" />}
-            />
-            <StatCard
-              label="Defect Rate"
-              value={formatMetric(overview.defect_rate, { suffix: '%', decimals: 1 })}
-              tone="error"
-              subtext="Units with ≥ 1 defect"
-              icon={<Activity className="h-4 w-4" aria-hidden="true" />}
-            />
+            <div className="gsap-kpi-card">
+              <StatCard
+                label="Total Inspections"
+                value={
+                  typeof overview.total_inspections === 'number'
+                    ? overview.total_inspections.toLocaleString()
+                    : 'Not available'
+                }
+                subtext={usingDemo ? 'Sample demo count' : 'Workspace total'}
+                icon={<ClipboardCheck className="h-4 w-4" aria-hidden="true" />}
+              />
+            </div>
+            <div className="gsap-kpi-card">
+              <StatCard
+                label="Pass Rate"
+                value={formatMetric(overview.pass_rate, { suffix: '%', decimals: 1 })}
+                tone="primary"
+                subtext={
+                  typeof overview.pass_count === 'number'
+                    ? `${overview.pass_count.toLocaleString()} passed`
+                    : undefined
+                }
+                icon={<CheckCircle2 className="h-4 w-4 text-primary" aria-hidden="true" />}
+              />
+            </div>
+            <div className="gsap-kpi-card">
+              <StatCard
+                label="Fail Rate"
+                value={formatMetric(overview.fail_rate, { suffix: '%', decimals: 1 })}
+                tone="error"
+                subtext={
+                  typeof overview.fail_count === 'number'
+                    ? `${overview.fail_count.toLocaleString()} failed`
+                    : undefined
+                }
+                icon={<XCircle className="h-4 w-4 text-error" aria-hidden="true" />}
+              />
+            </div>
+            <div className="gsap-kpi-card">
+              <StatCard
+                label="Manual Review"
+                value={
+                  typeof overview.manual_review_count === 'number'
+                    ? overview.manual_review_count.toLocaleString()
+                    : 'Not available'
+                }
+                tone="warning"
+                subtext="Pending verification"
+                icon={<AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />}
+              />
+            </div>
+            <div className="gsap-kpi-card">
+              <StatCard
+                label="Average Quality Score"
+                value={formatMetric(overview.average_quality_score, { suffix: ' / 100', decimals: 1 })}
+                tone="primary"
+                subtext="Rule-engine baseline"
+                icon={<Gauge className="h-4 w-4" aria-hidden="true" />}
+              />
+            </div>
+            <div className="gsap-kpi-card">
+              <StatCard
+                label="Defect Rate"
+                value={formatMetric(overview.defect_rate, { suffix: '%', decimals: 1 })}
+                tone="error"
+                subtext="Units with ≥ 1 defect"
+                icon={<Activity className="h-4 w-4" aria-hidden="true" />}
+              />
+            </div>
           </div>
 
           {/* Recharts: Inspection Activity & Defect Distribution */}
           <div className="grid gap-6 lg:grid-cols-5">
-            <Card className="min-w-0 p-5 lg:col-span-3">
+            <Card className="gsap-dashboard-chart min-w-0 p-5 lg:col-span-3">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-base font-semibold text-inverse-surface">
@@ -257,7 +287,7 @@ export function DashboardPage() {
               )}
             </Card>
 
-            <Card className="min-w-0 p-5 lg:col-span-2">
+            <Card className="gsap-dashboard-chart min-w-0 p-5 lg:col-span-2">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-base font-semibold text-inverse-surface">
@@ -317,7 +347,7 @@ export function DashboardPage() {
                 <h2 className="font-display text-base font-semibold text-inverse-surface">
                   Recent Inspections
                 </h2>
-                <Link to="/quality-control" className="text-xs font-semibold text-primary hover:underline">
+                <Link to={appPath('/quality-control')} className="text-xs font-semibold text-primary hover:underline">
                   View all history →
                 </Link>
               </div>
@@ -326,10 +356,10 @@ export function DashboardPage() {
                 rows={overview.recent_inspections}
                 rowKey={(row) => row.inspection_id}
                 onRowClick={(row) =>
-                  navigate(`/product-report?inspectionId=${encodeURIComponent(row.inspection_id)}`)
+                  navigate(appPath(`/inspections/${encodeURIComponent(row.inspection_id)}`))
                 }
                 emptyTitle="No inspections recorded yet"
-                emptyDescription="Submit an image on the Continuous Scan screen to see results here."
+                emptyDescription="Inspect a unit on Continuous Inspection to see results here."
               />
             </div>
 
@@ -390,14 +420,14 @@ export function DashboardPage() {
                 </div>
               </Card>
 
-              {/* Batch Quality Overview */}
+              {/* Batch Quality Overview (Internal data summary — standalone Batches page removed) */}
               <Card className="p-5">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-base font-semibold text-inverse-surface">
                     Batch Quality Overview
                   </h2>
-                  <Link to="/batches" className="text-xs font-semibold text-primary hover:underline">
-                    Manage →
+                  <Link to={appPath('/analytics')} className="text-xs font-semibold text-primary hover:underline">
+                    View Trends →
                   </Link>
                 </div>
                 <div className="mt-3 space-y-2.5">
