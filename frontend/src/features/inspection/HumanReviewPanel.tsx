@@ -3,9 +3,11 @@ import { CheckCircle2, ClipboardCheck, ShieldAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button, Card } from '@/components/ui';
+import { useAuth } from '@/hooks/useAuth';
 import { useSubmitReview } from '@/hooks/useApiQueries';
 import { useToast } from '@/hooks/useToast';
 import { reviewFormSchema, type ReviewFormValues } from '@/lib/schemas/forms';
+import { updateWorkspaceInspection } from '@/lib/workspace/workspaceStore';
 import type { Defect, Inspection, ReviewAction } from '@/types';
 
 const REVIEW_ACTIONS: Array<{ value: ReviewAction; label: string; hint: string }> = [
@@ -54,6 +56,7 @@ export function HumanReviewPanel({
   isBackendOffline: boolean;
   onReviewSubmitted?: (updated: Inspection) => void;
 }) {
+  const { user, isDemoSession } = useAuth();
   const { notify } = useToast();
   const submitReviewMutation = useSubmitReview(inspection.inspection_id);
   const [submittedNote, setSubmittedNote] = useState<string | null>(null);
@@ -88,11 +91,49 @@ export function HumanReviewPanel({
   const onSubmit = async (values: ReviewFormValues) => {
     setSubmittedNote(null);
     if (isBackendOffline) {
+      const nextReviewState =
+        values.action === 'false_positive'
+          ? 'rejected'
+          : values.action === 'correct_defect_type' || values.action === 'change_severity'
+            ? 'corrected'
+            : 'confirmed';
+
+      let updatedInspection: Inspection | null = null;
+      updateWorkspaceInspection(
+        user?.user_id,
+        isDemoSession || Boolean(inspection.is_demo),
+        inspection.inspection_id,
+        (prev) => {
+          updatedInspection = {
+            ...prev,
+            // Preserve original AI decision unchanged; record human review separately
+            review_state: nextReviewState,
+            operator_note: values.reason,
+          };
+          return updatedInspection;
+        },
+      );
+
+      const resolved = updatedInspection ?? {
+        ...inspection,
+        review_state: nextReviewState,
+        operator_note: values.reason,
+      };
+      setSubmittedNote(
+        `Human review saved locally (${values.action.replace(/_/g, ' ')}). Original AI decision (${inspection.decision ?? 'Pending'}) preserved unchanged.`,
+      );
+      reset({
+        action: values.action,
+        defect_id: values.defect_id,
+        corrected_defect_type: '',
+        corrected_severity: 'medium',
+        reason: '',
+      });
+      onReviewSubmitted?.(resolved);
       notify({
-        variant: 'error',
-        title: 'Backend unavailable',
-        description:
-          'Human review submissions require POST /api/v1/inspections/{id}/review on the live backend.',
+        variant: 'success',
+        title: 'Human review recorded',
+        description: `Review state updated to "${nextReviewState}" (original AI decision preserved).`,
       });
       return;
     }

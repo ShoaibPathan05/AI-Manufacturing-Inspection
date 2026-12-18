@@ -1,8 +1,19 @@
-import { Bell, ChevronDown, LogOut, Menu, Settings, ShieldCheck, User } from 'lucide-react';
+import {
+  Bell,
+  ChevronDown,
+  FlaskConical,
+  Home,
+  LogOut,
+  Menu,
+  Settings,
+  ShieldCheck,
+  User,
+  UserPlus,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAppPath } from '@/hooks/useAppPath';
 import { useAuth } from '@/hooks/useAuth';
-import { useDemoMode } from '@/hooks/useDemoMode';
 import { useBackendHealth } from '@/hooks/useHealth';
 import { Breadcrumbs, type BreadcrumbItem } from './PageHeader';
 
@@ -18,8 +29,8 @@ export function Topbar({
   onOpenMobileMenu: () => void;
 }) {
   const { data: healthData, isLoading, isError } = useBackendHealth();
-  const { user, signOut } = useAuth();
-  const { demoPreviewEnabled, setDemoPreviewEnabled } = useDemoMode();
+  const { user, isDemoSession, signOut } = useAuth();
+  const appPath = useAppPath();
   const navigate = useNavigate();
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -46,24 +57,6 @@ export function Topbar({
 
   const isOffline = isError || !healthData?.data;
 
-  const statusPill = isLoading
-    ? {
-        dot: 'bg-outline',
-        text: 'Checking API...',
-        classes: 'border-outline/25 bg-surface-container text-secondary',
-      }
-    : isOffline
-      ? {
-          dot: 'bg-error',
-          text: 'Backend Offline',
-          classes: 'border-error/25 bg-error-container text-error',
-        }
-      : {
-          dot: 'bg-primary',
-          text: healthData.data.ai_model_loaded ? 'AI Engine Active' : 'API Connected',
-          classes: 'border-primary/20 bg-secondary-container text-primary',
-        };
-
   const initials = (user?.name ?? 'OP')
     .split(' ')
     .map((part) => part[0])
@@ -84,7 +77,9 @@ export function Topbar({
         </button>
         <div className="min-w-0">
           {breadcrumbs && breadcrumbs.length > 0 ? (
-            <Breadcrumbs items={breadcrumbs} />
+            <Breadcrumbs
+              items={breadcrumbs.map((b) => (b.to ? { ...b, to: appPath(b.to) } : b))}
+            />
           ) : null}
           <h1 className="truncate font-display text-lg font-semibold text-inverse-surface sm:text-xl">
             {title}
@@ -93,20 +88,46 @@ export function Topbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-        <span className="hidden rounded-pill border border-outline/25 bg-surface-container/70 px-3 py-1 font-mono text-xs text-inverse-surface md:inline-flex">
-          {activeProductLabel ?? '10ml Amber Vial · SKU-409'}
-        </span>
+        {activeProductLabel ? (
+          <span className="hidden rounded-pill border border-outline/25 bg-surface-container/70 px-3 py-1 font-mono text-xs text-inverse-surface md:inline-flex">
+            {activeProductLabel}
+          </span>
+        ) : null}
 
-        <span
-          className={`inline-flex items-center gap-2 rounded-pill border px-3 py-1 text-xs font-semibold ${statusPill.classes}`}
-          title="Live backend /health status"
-        >
-          <span className={`h-2 w-2 rounded-full ${statusPill.dot}`} aria-hidden="true" />
-          <span className="hidden sm:inline">{statusPill.text}</span>
-          <span className="sm:hidden">{isOffline ? 'Offline' : 'Active'}</span>
-        </span>
+        {isDemoSession ? (
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-pill border border-warning/25 bg-warning-container px-3 py-1 text-xs font-bold tracking-wide text-warning">
+              <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>DEMO MODE</span>
+            </span>
+            <Link
+              to="/"
+              className="hidden items-center gap-1 rounded-pill border border-outline/25 bg-surface-card px-3 py-1 text-xs font-medium text-secondary transition-colors hover:bg-surface-container hover:text-primary sm:inline-flex"
+            >
+              <Home className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Home</span>
+            </Link>
+            <Link
+              to="/login?mode=signup"
+              className="hidden items-center gap-1 rounded-pill bg-primary px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-container md:inline-flex"
+            >
+              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Create Account</span>
+            </Link>
+          </div>
+        ) : !isLoading && !isOffline ? (
+          <span
+            className="inline-flex items-center gap-2 rounded-pill border border-primary/20 bg-secondary-container px-3 py-1 text-xs font-semibold text-primary"
+            title="Live backend /health status"
+          >
+            <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+            <span className="hidden sm:inline">
+              {healthData?.data?.ai_model_loaded ? 'AI Engine Active' : 'API Connected'}
+            </span>
+          </span>
+        ) : null}
 
-        {/* Notifications Popover */}
+        {/* System Diagnostics & Notifications Popover */}
         <div className="relative" ref={notificationsRef}>
           <button
             type="button"
@@ -115,49 +136,41 @@ export function Topbar({
               setProfileOpen(false);
             }}
             className="relative flex h-9 w-9 items-center justify-center rounded-full border border-outline-subtle bg-surface-card text-secondary transition-colors hover:bg-surface-container hover:text-inverse-surface"
-            aria-label="Station notifications"
+            aria-label="System diagnostics and notifications"
             aria-expanded={notificationsOpen}
           >
             <Bell className="h-4 w-4" aria-hidden="true" />
-            {isOffline ? (
-              <span
-                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-warning"
-                aria-hidden="true"
-              />
-            ) : null}
           </button>
 
           {notificationsOpen ? (
             <div className="absolute right-0 mt-2 w-80 rounded-card border border-outline-subtle bg-surface-card p-3.5 shadow-elevated">
               <div className="flex items-center justify-between border-b border-outline-subtle pb-2">
                 <p className="font-display text-sm font-semibold text-inverse-surface">
-                  Station Notifications
+                  System Diagnostics
                 </p>
                 <span className="font-mono text-[11px] text-secondary">
-                  {isOffline ? '1 notice' : 'Connected'}
+                  {isOffline ? 'Local / Standby' : 'Connected'}
                 </span>
               </div>
               <div className="mt-2.5 space-y-2.5 text-xs">
                 {isOffline ? (
-                  <div className="rounded-xl border border-warning/20 bg-warning-container/50 p-2.5">
-                    <p className="font-semibold text-warning">Backend API Unreachable</p>
-                    <p className="mt-0.5 text-secondary">
-                      FastAPI `/health` did not respond. Toggle synthetic demo preview below to
-                      explore interactive screens.
+                  <div className="rounded-xl border border-outline-subtle bg-surface-container/60 p-2.5">
+                    <p className="font-semibold text-inverse-surface">
+                      Backend Service Not Connected
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setDemoPreviewEnabled(!demoPreviewEnabled)}
-                      className="mt-2 font-semibold text-primary hover:underline"
-                    >
-                      {demoPreviewEnabled ? 'Disable Demo Preview' : 'Enable Demo Preview'}
-                    </button>
+                    <p className="mt-0.5 text-secondary">
+                      FastAPI inference endpoint (<span className="font-mono">/health</span>) is
+                      not active on port 8000.{' '}
+                      {isDemoSession
+                        ? 'Demo Mode uses isolated sample data.'
+                        : 'Your workspace records are isolated locally until the backend starts.'}
+                    </p>
                   </div>
                 ) : (
                   <div className="rounded-xl border border-primary/15 bg-secondary-container/40 p-2.5">
                     <p className="font-semibold text-primary">AI Inspection Engine Online</p>
                     <p className="mt-0.5 text-secondary">
-                      Connected to FastAPI backend ({healthData?.data?.version ?? 'v1'}).
+                      Connected to INSPECTRA FastAPI backend ({healthData?.data?.version ?? 'v1'}).
                     </p>
                   </div>
                 )}
@@ -186,7 +199,7 @@ export function Topbar({
                 {user?.name ?? 'Station Operator'}
               </p>
               <p className="text-[11px] capitalize leading-tight text-secondary">
-                {user?.role ?? 'operator'}
+                {isDemoSession ? 'Demo Session' : (user?.role ?? 'operator')}
               </p>
             </div>
             <ChevronDown className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
@@ -201,7 +214,7 @@ export function Topbar({
                   </p>
                   <span className="inline-flex items-center gap-1 rounded-pill bg-secondary-container px-2 py-0.5 text-[10px] font-semibold capitalize text-primary">
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                    {user?.role ?? 'operator'}
+                    {isDemoSession ? 'Demo' : (user?.role ?? 'operator')}
                   </span>
                 </div>
                 <p className="mt-0.5 truncate text-xs text-secondary">{user?.email}</p>
@@ -212,7 +225,7 @@ export function Topbar({
 
               <div className="mt-2 space-y-1 text-xs">
                 <Link
-                  to="/settings/quality-rules"
+                  to={appPath('/settings/quality-rules')}
                   onClick={() => setProfileOpen(false)}
                   className="flex items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-inverse-surface hover:bg-surface-container"
                 >
@@ -225,7 +238,7 @@ export function Topbar({
                   className="flex items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-inverse-surface hover:bg-surface-container"
                 >
                   <User className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
-                  <span>Switch Operator</span>
+                  <span>{isDemoSession ? 'Sign In or Sign Up' : 'Switch Account'}</span>
                 </Link>
                 <button
                   type="button"
@@ -237,7 +250,7 @@ export function Topbar({
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-error hover:bg-error-container/40"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign Out</span>
+                  <span>{isDemoSession ? 'Exit Demo' : 'Sign Out'}</span>
                 </button>
               </div>
             </div>

@@ -211,7 +211,7 @@ function uploadWithXhr<T>(
         new ApiClientError({
           status: 0,
           code: 'NETWORK_ERROR',
-          message: 'Unable to reach the OptiGrade backend service.',
+          message: 'Unable to reach the INSPECTRA backend service.',
         }),
       );
     };

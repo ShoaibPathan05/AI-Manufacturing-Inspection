@@ -1,3 +1,7 @@
+import type { AngleCoverageEntry } from '@/lib/inspection/referenceAngles';
+
+export type { AngleCoverageEntry };
+
 export type Decision = 'PASS' | 'FAIL' | 'MANUAL_REVIEW';
 
 export type InspectionStatus = 'queued' | 'processing' | 'completed' | 'failed';
@@ -17,7 +21,68 @@ export type ReviewAction =
 
 export type ReferenceProfileStatus = 'not_ready' | 'building' | 'ready' | 'failed';
 
-export type InspectionSource = 'upload' | 'webcam' | 'ip_camera';
+export type InspectionSource = 'upload' | 'webcam' | 'ip_camera' | 'video_upload';
+
+export interface VideoInspectionSession {
+  session_id: string;
+  video_name: string;
+  file_size_bytes: number;
+  duration_sec: number;
+  width: number;
+  height: number;
+  sampling_fps: number;
+  total_detected: number;
+  pass_count: number;
+  fail_count: number;
+  review_count: number;
+  status: 'processing' | 'paused' | 'completed' | 'cancelled' | 'failed';
+  created_at: string;
+  completed_at: string | null;
+  is_demo?: boolean;
+  error_message?: string | null;
+}
+
+export interface CategoryCheckItem {
+  zone: 'CAP' | 'LABEL' | 'EDGE' | 'SURFACE' | 'LABEL CODE';
+  label: string;
+  status: 'OK' | 'NG' | 'REVIEW' | 'VALID' | 'INVALID' | 'NOT_VERIFIED';
+  detail: string;
+}
+
+export type SessionMode = 'workspace' | 'demo';
+
+export type MetadataProvenance = 'extracted' | 'inferred' | 'manual' | 'unavailable';
+
+export interface ExtractedMetadataField {
+  value: string | null;
+  provenance: MetadataProvenance;
+  detail?: string;
+}
+
+export interface ImageExtractedMetadata {
+  product_code: ExtractedMetadataField;
+  serial_number: ExtractedMetadataField;
+  batch_code: ExtractedMetadataField;
+  barcodes: string[];
+  ocr_snippets: string[];
+  product_marking?: string | null;
+}
+
+export interface ImageInspectionItem {
+  image_id: string;
+  file_name: string;
+  image_url: string;
+  width: number;
+  height: number;
+  file_size_bytes: number;
+  status: 'completed' | 'failed';
+  error_message?: string | null;
+  decision: Decision | null;
+  quality_score: number | null;
+  defects: Defect[];
+  extracted_metadata?: ImageExtractedMetadata;
+  view_label?: string;
+}
 
 export type UserRole = 'admin' | 'supervisor' | 'operator' | 'inspector';
 
@@ -50,6 +115,7 @@ export interface Defect {
   affected_area_ratio: number | null;
   affected_area_mm2: number | null;
   penalty_points?: number | null;
+  explanation?: string | null;
   evidence_image_url?: string | null;
   heatmap_url?: string | null;
 }
@@ -88,11 +154,27 @@ export interface Inspection {
   defects: Defect[];
   model_summary?: ModelSummary | null;
   image_url?: string | null;
+  image_storage_uri?: string | null;
   heatmap_url?: string | null;
   operator_note?: string | null;
+  video_session_id?: string | null;
+  track_id?: string | null;
+  category_checks?: CategoryCheckItem[];
   created_at: string;
   completed_at: string | null;
   review_state?: ReviewState | string | null;
+  reviewer_notes?: string | null;
+  reviewed_by?: string | null;
+  image_count?: number;
+  grouping_mode?: 'single_product' | 'separate_products';
+  images?: ImageInspectionItem[];
+  extracted_metadata?: ImageExtractedMetadata;
+  deduplicated_defect_count?: number;
+  raw_defect_detections?: number;
+  matched_product_id?: string | null;
+  matched_reference_view?: string | null;
+  angle_coverage?: AngleCoverageEntry[];
+  is_demo?: boolean;
 }
 
 export interface InspectionAccepted {
@@ -142,10 +224,12 @@ export interface Product {
   product_code: string;
   name: string;
   category: string;
+  material_type?: string | null;
   description: string | null;
   inspection_criteria: Record<string, unknown> | null;
   reference_profile_status: ReferenceProfileStatus;
   active: boolean;
+  archived_at?: string | null;
   reference_images?: ProductReferenceImage[];
   reference_image_count?: number | null;
   inspection_count?: number | null;
@@ -157,8 +241,12 @@ export interface ProductReferenceImage {
   reference_image_id: string;
   product_id: string;
   image_url: string;
-  image_type: 'normal' | 'reference';
+  storage_uri?: string | null;
+  image_type: 'normal' | 'reference' | 'closeup';
   angle_label?: string | null;
+  file_name?: string | null;
+  file_size_bytes?: number | null;
+  status?: 'active' | 'pending' | 'local';
   created_at: string;
 }
 
@@ -293,9 +381,19 @@ export interface QualityRules {
   version: string;
   pass_min_score: number;
   manual_review_min_score: number;
+  fail_max_score?: number;
   critical_defect_forces_fail: boolean;
   unresolved_anomaly_forces_review: boolean;
   severity_penalties: Record<Severity, number>;
+  allowed_defect_types?: string[];
+  max_acceptable_severity?: Severity;
+  max_permitted_defect_count?: number;
+  critical_defect_types?: string[];
+  detection_confidence_threshold?: number;
+  min_defect_size_px?: number;
+  detection_sensitivity?: 'conservative' | 'balanced' | 'high';
+  default_material_type?: string;
+  default_batch_code?: string;
   updated_at?: string;
   updated_by?: string | null;
 }

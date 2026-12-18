@@ -1,52 +1,41 @@
 import {
   ChevronDown,
   ChevronRight,
+  Home,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  Scan,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { InspectraLogo } from '@/components/ui';
+import { useAppPath } from '@/hooks/useAppPath';
 import { useAuth } from '@/hooks/useAuth';
 import { PRIMARY_NAV_TABS, type PrimaryTab, type SubNavItem } from './navConfig';
 
+function stripDemoPrefix(pathname: string): string {
+  if (pathname === '/demo') return '/dashboard';
+  return pathname.startsWith('/demo/') ? pathname.slice(5) : pathname;
+}
+
 function isPathInTab(pathname: string, tab: PrimaryTab): boolean {
+  const normalized = stripDemoPrefix(pathname);
   return tab.matchPrefixes.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
   );
 }
 
-function isSubItemActive(pathname: string, search: string, sub: SubNavItem): boolean {
-  if (sub.to === '/quality-control?view=results') {
-    return (
-      (pathname.startsWith('/inspections/') && pathname !== '/inspections/new') ||
-      (pathname === '/quality-control' && search === '?view=results')
-    );
-  }
-  if (sub.to === '/quality-control') {
-    return pathname === '/quality-control' && search !== '?view=results';
-  }
-  if (sub.to === '/inspections/new?mode=upload') {
-    return (
-      pathname === '/inspections/new' &&
-      (search === '' || search.includes('mode=upload'))
-    );
-  }
-  if (sub.to === '/inspections/new?mode=preview') {
-    return pathname === '/inspections/new' && search.includes('mode=preview');
-  }
-  if (sub.to === '/inspections/new?mode=webcam') {
-    return pathname === '/inspections/new' && search.includes('mode=webcam');
-  }
+function isSubItemActive(pathname: string, _search: string, sub: SubNavItem): boolean {
+  const normalized = stripDemoPrefix(pathname);
   if (sub.to === '/analytics') {
-    return pathname === '/analytics';
+    return normalized === '/analytics';
   }
   if (sub.to === '/product-report') {
-    return pathname === '/product-report' || pathname === '/reports';
+    return normalized === '/product-report' || normalized === '/reports';
   }
-  return pathname === sub.to || pathname.startsWith(`${sub.to}/`);
+  return normalized === sub.to || normalized.startsWith(`${sub.to}/`);
 }
 
 export function Sidebar({
@@ -60,7 +49,8 @@ export function Sidebar({
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }) {
-  const { user, isDemoMode, signOut } = useAuth();
+  const { user, isDemoSession, signOut } = useAuth();
+  const appPath = useAppPath();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -103,24 +93,17 @@ export function Sidebar({
             }`}
           >
             <NavLink
-              to="/dashboard"
+              to={appPath('/dashboard')}
               onClick={onCloseMobile}
-              className="flex items-center gap-3 focus-visible:rounded-xl"
-              title="OptiGrade Dashboard"
+              className="flex items-center focus-visible:rounded-xl"
+              title="INSPECTRA Dashboard"
+              aria-label="INSPECTRA"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-card">
-                <Scan className="h-5 w-5" aria-hidden="true" />
-              </span>
-              {!isRail ? (
-                <div className="min-w-0">
-                  <span className="block truncate font-display text-base font-bold leading-tight text-inverse-surface">
-                    OptiGrade
-                  </span>
-                  <span className="block truncate text-xs text-secondary">
-                    {user?.factory_name ?? 'Manufacturing QA'}
-                  </span>
-                </div>
-              ) : null}
+              <InspectraLogo
+                compact={isRail}
+                size="sm"
+                subtitle={!isRail ? (user?.factory_name ?? 'See Defects. Ensure Quality.') : null}
+              />
             </NavLink>
 
             {isMobileDrawer ? (
@@ -149,7 +132,7 @@ export function Sidebar({
             )}
           </div>
 
-          {/* Exactly 5 Primary Navigation Tabs */}
+          {/* 5 Primary Navigation Tabs */}
           <nav aria-label="Primary navigation" className="space-y-1.5">
             {PRIMARY_NAV_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -161,7 +144,7 @@ export function Sidebar({
                 return (
                   <NavLink
                     key={tab.id}
-                    to={tab.to}
+                    to={appPath(tab.to)}
                     onClick={onCloseMobile}
                     title={isRail ? tab.label : undefined}
                     className={`flex items-center rounded-xl py-2.5 text-sm font-medium transition-colors ${
@@ -186,7 +169,7 @@ export function Sidebar({
                     title={isRail ? tab.label : undefined}
                     onClick={() => {
                       if (isRail) {
-                        navigate(tab.to);
+                        navigate(appPath(tab.to));
                         onCloseMobile();
                         return;
                       }
@@ -220,11 +203,11 @@ export function Sidebar({
                         return (
                           <NavLink
                             key={sub.to}
-                            to={sub.to}
+                            to={appPath(sub.to)}
                             onClick={onCloseMobile}
                             className={`block rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                               subActive
-                                ? 'bg-secondary-container text-primary font-semibold'
+                                ? 'bg-secondary-container font-semibold text-primary'
                                 : 'text-secondary hover:bg-surface-container hover:text-inverse-surface'
                             }`}
                           >
@@ -242,9 +225,32 @@ export function Sidebar({
 
         {/* Bottom Operator Summary */}
         <div className="mt-4 border-t border-outline-subtle pt-3">
-          {isDemoMode && !isRail ? (
-            <div className="mb-2.5 rounded-lg bg-secondary-container/70 px-2.5 py-1 text-[11px] font-medium text-primary">
-              Demo Auth Mode
+          {isDemoSession && !isRail ? (
+            <div className="mb-2.5 space-y-2 rounded-xl border border-warning/25 bg-warning-container/60 p-2.5">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-warning">
+                DEMO MODE
+              </p>
+              <p className="text-[11px] leading-snug text-secondary">
+                Simulated sample data. Isolated from real workspaces.
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                <Link
+                  to="/login?mode=signup"
+                  onClick={onCloseMobile}
+                  className="inline-flex items-center gap-1 rounded-pill bg-primary px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-primary-container"
+                >
+                  <UserPlus className="h-3 w-3" aria-hidden="true" />
+                  <span>Create Account</span>
+                </Link>
+                <Link
+                  to="/"
+                  onClick={onCloseMobile}
+                  className="inline-flex items-center gap-1 rounded-pill border border-outline/25 bg-white px-2.5 py-1 text-[10px] font-semibold text-inverse-surface hover:bg-surface-container"
+                >
+                  <Home className="h-3 w-3" aria-hidden="true" />
+                  <span>Home</span>
+                </Link>
+              </div>
             </div>
           ) : null}
 
@@ -254,7 +260,7 @@ export function Sidebar({
                 {user?.name ?? 'Station Operator'}
               </p>
               <p className="truncate text-xs text-secondary">
-                {user?.station_label ?? 'Inspection Workstation'}
+                {user?.station_label ?? 'INSPECTRA Workstation'}
               </p>
             </div>
           ) : null}
@@ -262,13 +268,13 @@ export function Sidebar({
           <button
             type="button"
             onClick={handleSignOut}
-            title={isRail ? 'Sign Out' : undefined}
+            title={isRail ? (isDemoSession ? 'Exit Demo' : 'Sign Out') : undefined}
             className={`mt-2.5 flex w-full items-center rounded-xl py-2 text-xs font-medium text-secondary transition-colors hover:bg-surface-container hover:text-inverse-surface ${
               isRail ? 'justify-center px-2' : 'gap-2 px-2.5'
             }`}
           >
             <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {!isRail ? <span>Sign Out</span> : null}
+            {!isRail ? <span>{isDemoSession ? 'Exit Demo' : 'Sign Out'}</span> : null}
           </button>
         </div>
       </div>

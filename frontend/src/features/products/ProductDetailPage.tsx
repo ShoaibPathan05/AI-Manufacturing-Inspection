@@ -19,6 +19,7 @@ import {
   ErrorState,
   LoadingSkeleton,
 } from '@/components/ui';
+import { useAppPath } from '@/hooks/useAppPath';
 import {
   useBatches,
   useDeleteReferenceImage,
@@ -27,12 +28,9 @@ import {
   useUpdateProduct,
   useUploadReferenceImage,
 } from '@/hooks/useApiQueries';
-import { useDemoMode } from '@/hooks/useDemoMode';
+import { useWorkspaceFallback } from '@/hooks/useWorkspaceData';
 import { useToast } from '@/hooks/useToast';
 import {
-  SYNTHETIC_BATCHES,
-  SYNTHETIC_INSPECTIONS,
-  SYNTHETIC_PRODUCTS,
   SYNTHETIC_REFERENCE_IMAGES,
 } from '@/lib/demo/syntheticData';
 import type { ProductFormValues } from '@/lib/schemas/forms';
@@ -51,7 +49,7 @@ export function ProductDetailPage() {
   const { productId } = useParams();
   const navigate = useNavigate();
   const { notify } = useToast();
-  const { demoPreviewEnabled } = useDemoMode();
+  const appPath = useAppPath();
 
   const productQuery = useProductDetail(productId);
   const batchesQuery = useBatches({ page: 1, page_size: 20, product_id: productId });
@@ -62,31 +60,32 @@ export function ProductDetailPage() {
   const deleteRefMutation = useDeleteReferenceImage(productId ?? '');
 
   const isBackendOffline = productQuery.isError;
-  const usingDemo = isBackendOffline && demoPreviewEnabled;
+  const fallback = useWorkspaceFallback(isBackendOffline);
+  const usingDemo = fallback.isDemo;
 
   const product = useMemo(() => {
     if (productQuery.data?.data) return productQuery.data.data;
-    if (usingDemo) {
-      return SYNTHETIC_PRODUCTS.find((p) => p.product_id === productId) ?? null;
+    if (isBackendOffline) {
+      return fallback.workspace?.products.find((p) => p.product_id === productId) ?? null;
     }
     return null;
-  }, [productQuery.data, usingDemo, productId]);
+  }, [productQuery.data, isBackendOffline, fallback.workspace, productId]);
 
   const batches = useMemo(() => {
     if (batchesQuery.data?.data) return batchesQuery.data.data;
-    if (batchesQuery.isError && demoPreviewEnabled) {
-      return SYNTHETIC_BATCHES.filter((b) => b.product_id === productId);
+    if (batchesQuery.isError) {
+      return (fallback.workspace?.batches ?? []).filter((b) => b.product_id === productId);
     }
     return [];
-  }, [batchesQuery.data, batchesQuery.isError, demoPreviewEnabled, productId]);
+  }, [batchesQuery.data, batchesQuery.isError, fallback.workspace, productId]);
 
   const inspections = useMemo(() => {
     if (inspectionsQuery.data?.data) return inspectionsQuery.data.data;
-    if (inspectionsQuery.isError && demoPreviewEnabled) {
-      return SYNTHETIC_INSPECTIONS.filter((i) => i.product_id === productId);
+    if (inspectionsQuery.isError) {
+      return (fallback.workspace?.inspections ?? []).filter((i) => i.product_id === productId);
     }
     return [];
-  }, [inspectionsQuery.data, inspectionsQuery.isError, demoPreviewEnabled, productId]);
+  }, [inspectionsQuery.data, inspectionsQuery.isError, fallback.workspace, productId]);
 
   const [editOpen, setEditOpen] = useState(false);
   const [stagedFile, setStagedFile] = useState<File | null>(null);
@@ -233,7 +232,7 @@ export function ProductDetailPage() {
             description={product.description ?? 'No description provided for this product profile.'}
             actions={
               <>
-                <Button variant="ghost" onClick={() => navigate('/products')}>
+                <Button variant="ghost" onClick={() => navigate(appPath('/products'))}>
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   <span>Back to Products</span>
                 </Button>
@@ -241,7 +240,7 @@ export function ProductDetailPage() {
                   <Edit3 className="h-4 w-4" aria-hidden="true" />
                   <span>Edit Profile</span>
                 </Button>
-                <Link to={`/inspections/new?productId=${encodeURIComponent(product.product_id)}`}>
+                <Link to={appPath('/inspections/continuous')}>
                   <Button variant="primary">
                     <Camera className="h-4 w-4" aria-hidden="true" />
                     <span>Start Inspection</span>
@@ -404,8 +403,8 @@ export function ProductDetailPage() {
                 <h2 className="font-display text-base font-semibold text-inverse-surface">
                   Associated Batches ({batches.length})
                 </h2>
-                <Link to="/batches" className="text-xs font-semibold text-primary hover:underline">
-                  Manage Batches →
+                <Link to={appPath('/analytics')} className="text-xs font-semibold text-primary hover:underline">
+                  Batch Analytics →
                 </Link>
               </div>
               {batches.length === 0 ? (
@@ -413,10 +412,9 @@ export function ProductDetailPage() {
               ) : (
                 <div className="space-y-2">
                   {batches.map((b) => (
-                    <Link
+                    <div
                       key={b.batch_id}
-                      to={`/batches/${b.batch_id}`}
-                      className="flex items-center justify-between rounded-xl border border-outline-subtle bg-surface px-3.5 py-2.5 hover:bg-surface-container/70"
+                      className="flex items-center justify-between rounded-xl border border-outline-subtle bg-surface px-3.5 py-2.5"
                     >
                       <span className="flex items-center gap-2 font-mono text-xs font-semibold text-inverse-surface">
                         <Layers className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
@@ -425,7 +423,7 @@ export function ProductDetailPage() {
                       <span className="rounded-pill bg-surface-container px-2.5 py-0.5 text-[11px] font-medium capitalize text-inverse-surface">
                         {b.status}
                       </span>
-                    </Link>
+                    </div>
                   ))}
                 </div>
               )}

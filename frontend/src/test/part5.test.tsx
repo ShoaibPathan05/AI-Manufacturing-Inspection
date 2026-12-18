@@ -4,8 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppErrorBoundary } from '@/app/AppErrorBoundary';
 import { AppProviders } from '@/app/providers';
 import { ProductsPage } from '@/features/products/ProductsPage';
-import { ProductReportPage } from '@/features/reports/ProductReportPage';
-import { CameraSettingsPage } from '@/features/settings/CameraSettingsPage';
+import { QualityControlPage } from '@/features/quality/QualityControlPage';
 
 function renderRoute(element: React.ReactElement, path = '/', pattern = '/') {
   return render(
@@ -38,17 +37,8 @@ describe('Part 5 — Final Polish, Accessibility, Reports & Recovery', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders CameraSettingsPage and handles unavailable mediaDevices cleanly', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-    renderRoute(<CameraSettingsPage />, '/settings/cameras', '/settings/cameras');
-
-    expect(
-      await screen.findByText('Station Cameras & Production Lines'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Industrial IP / RTSP Camera Fleet')).toBeInTheDocument();
-  });
-
-  it('requests filtered PDF report and shows download link only when backend supplies URL', async () => {
+  it('generates and requests PDF reports across consolidated Quality Control & History', async () => {
+    const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : '';
       if (url.endsWith('/api/v1/reports') && init?.method === 'POST') {
@@ -85,11 +75,22 @@ describe('Part 5 — Final Polish, Accessibility, Reports & Recovery', () => {
       });
     });
 
-    renderRoute(<ProductReportPage />, '/reports', '/reports');
-    fireEvent.click(await screen.findByRole('button', { name: /Request PDF Report/i }));
+    renderRoute(<QualityControlPage />, '/quality-control?tab=reports', '/quality-control');
+    expect(await screen.findByText('Report Scope & Filters')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /1\. Individual Product Report/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /2\. One-Day Report/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /3\. Custom Single-Day Report/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /4\. Current Month Report/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /5\. Custom Date-Range Report/i })).toBeInTheDocument();
 
-    const downloadLink = await screen.findByRole('link', { name: /Download Ready PDF/i });
-    expect(downloadLink).toHaveAttribute('href', 'https://example.test/reports/rep-001.pdf');
+    fireEvent.click(screen.getByRole('button', { name: /Download PDF Report/i }));
+    await vi.waitFor(() => {
+      expect(windowOpenSpy).toHaveBeenCalledWith(
+        'https://example.test/reports/rep-001.pdf',
+        '_blank',
+        'noopener,noreferrer',
+      );
+    });
   });
 
   it('catches unexpected component errors with AppErrorBoundary recovery UI', () => {

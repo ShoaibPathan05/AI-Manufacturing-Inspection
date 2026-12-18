@@ -47,6 +47,9 @@ export const productsApi = {
   update: (productId: string, payload: UpdateProductPayload) =>
     apiRequest<Product>(ENDPOINTS.productDetail(productId), { method: 'PATCH', body: payload }),
 
+  delete: (productId: string) =>
+    apiRequest<void>(ENDPOINTS.productDetail(productId), { method: 'DELETE' }),
+
   uploadReferenceImage: (
     productId: string,
     file: File,

@@ -110,6 +110,10 @@ export function useInspectionDetail(inspectionId?: string) {
     queryKey: QUERY_KEYS.inspectionDetail(inspectionId ?? ''),
     queryFn: ({ signal }) => inspectionsApi.getById(inspectionId!, signal),
     enabled: Boolean(inspectionId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.data?.status;
+      return status === 'queued' || status === 'processing' ? 400 : false;
+    },
     retry: 0,
   });
 }
@@ -166,6 +170,17 @@ export function useUpdateProduct(productId: string) {
   return useMutation({
     mutationFn: (payload: UpdateProductPayload) => productsApi.update(productId, payload),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['products'] });
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.productDetail(productId) });
+    },
+  });
+}
+
+export function useDeleteProduct() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (productId: string) => productsApi.delete(productId),
+    onSuccess: (_data, productId) => {
       qc.invalidateQueries({ queryKey: ['products'] });
       qc.invalidateQueries({ queryKey: QUERY_KEYS.productDetail(productId) });
     },

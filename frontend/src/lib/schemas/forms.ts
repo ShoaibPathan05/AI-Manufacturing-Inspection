@@ -8,6 +8,22 @@ export const loginFormSchema = z.object({
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
 
+export const signUpFormSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Full name is required (min 2 characters).'),
+    email: z.string().trim().email('Enter a valid work email address.'),
+    factoryName: z.string().trim().min(2, 'Plant or organization name is required.'),
+    role: z.enum(['supervisor', 'operator', 'inspector', 'admin']).default('supervisor'),
+    password: z.string().min(6, 'Password must be at least 6 characters.'),
+    confirmPassword: z.string().min(6, 'Confirm your password.'),
+  })
+  .refine((vals) => vals.password === vals.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Passwords do not match.',
+  });
+
+export type SignUpFormValues = z.infer<typeof signUpFormSchema>;
+
 export const productFormSchema = z.object({
   product_code: z
     .string()
@@ -72,17 +88,32 @@ export const reviewFormSchema = z
 
 export type ReviewFormValues = z.infer<typeof reviewFormSchema>;
 
-export const qualityRulesFormSchema = z.object({
-  pass_min_score: z.coerce.number().min(0).max(100),
-  manual_review_min_score: z.coerce.number().min(0).max(100),
-  critical_defect_forces_fail: z.boolean(),
-  unresolved_anomaly_forces_review: z.boolean(),
-  severity_penalties: z.object({
-    low: z.coerce.number().min(0).max(100),
-    medium: z.coerce.number().min(0).max(100),
-    high: z.coerce.number().min(0).max(100),
-    critical: z.coerce.number().min(0).max(100),
-  }),
-});
+export const qualityRulesFormSchema = z
+  .object({
+    pass_min_score: z.coerce.number().min(0).max(100),
+    manual_review_min_score: z.coerce.number().min(0).max(100),
+    fail_max_score: z.coerce.number().min(0).max(100).optional(),
+    critical_defect_forces_fail: z.boolean(),
+    unresolved_anomaly_forces_review: z.boolean(),
+    severity_penalties: z.object({
+      low: z.coerce.number().min(0).max(100),
+      medium: z.coerce.number().min(0).max(100),
+      high: z.coerce.number().min(0).max(100),
+      critical: z.coerce.number().min(0).max(100),
+    }),
+    allowed_defect_types: z.array(z.string()).min(1, 'Select at least one tracked defect category').optional(),
+    max_acceptable_severity: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+    max_permitted_defect_count: z.coerce.number().int().min(0).max(50).optional(),
+    critical_defect_types: z.array(z.string()).optional(),
+    detection_confidence_threshold: z.coerce.number().min(10).max(99).optional(),
+    min_defect_size_px: z.coerce.number().min(10).max(10000).optional(),
+    detection_sensitivity: z.enum(['conservative', 'balanced', 'high']).optional(),
+    default_material_type: z.string().max(120).optional(),
+    default_batch_code: z.string().max(80).optional(),
+  })
+  .refine((v) => v.manual_review_min_score <= v.pass_min_score, {
+    message: 'Manual review minimum score cannot exceed PASS minimum score.',
+    path: ['manual_review_min_score'],
+  });
 
 export type QualityRulesFormValues = z.infer<typeof qualityRulesFormSchema>;

@@ -21,7 +21,7 @@ export class AppErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('OptiGrade UI ErrorBoundary caught error:', error, info);
+    console.error('INSPECTRA UI ErrorBoundary caught error:', error, info);
   }
 
   render() {
