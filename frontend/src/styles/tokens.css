@@ -1,0 +1,45 @@
+/* ==========================================================================
+   OptiGrade Design System Tokens
+   Industrial SaaS palette: Forest-green primary, warm off-white surfaces,
+   clear semantic feedback for PASS, FAIL, and MANUAL_REVIEW.
+   ========================================================================== */
+
+:root {
+  /* Core Brand & Surfaces */
+  --color-primary: #004526;
+  --color-primary-container: #1e5e3a;
+  --color-on-primary: #ffffff;
+
+  --color-secondary: #4e6354;
+  --color-secondary-container: #cfe6d3;
+  --color-on-secondary: #ffffff;
+
+  --color-tertiary: #701f00;
+  --color-tertiary-container: #982d00;
+  --color-on-tertiary: #ffffff;
+
+  --color-surface: #f8faf5;
+  --color-surface-bright: #f8faf5;
+  --color-surface-container: #ecefe9;
+  --color-surface-card: #ffffff;
+  --color-background: #f8faf5;
+
+  /* Neutrals & Borders */
+  --color-outline: #707971;
+  --color-outline-subtle: rgba(112, 121, 113, 0.2);
+
+  /* Semantic Status Colors */
+  --color-warning: #9b4500;
+  --color-warning-container: #fcead6;
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad5;
+
+  /* Inverse Tokens */
+  --color-inverse-primary: #92d5a8;
+  --color-inverse-surface: #2e312e;
+
+  /* Typography */
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Commissioner', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
+}
