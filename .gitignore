@@ -1,0 +1,54 @@
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
+# Python / AI-ML / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+
+# Model Weights & Large Datasets (do not commit large binaries)
+*.pt
+*.pth
+*.onnx
+*.weights
+*.h5
+*.ckpt
+datasets/raw/
+datasets/processed/
+!datasets/README.md
+
+# Local Uploads & Generated Reports
+backend/uploads/
+reports/*.pdf
+reports/*.html
+reports/*.json
+!reports/README.md
+
+# SQLite Local Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/build/
+frontend/.next/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# IDEs & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
