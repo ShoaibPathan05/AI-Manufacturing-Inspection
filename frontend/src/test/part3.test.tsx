@@ -2,13 +2,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/providers';
-import { BatchDetailPage } from '@/features/batches/BatchDetailPage';
-import { BatchesPage } from '@/features/batches/BatchesPage';
 import { ContinuousScanPage } from '@/features/inspection/ContinuousScanPage';
 import { InspectionResultPage } from '@/features/inspection/InspectionResultPage';
 import { ProductDetailPage } from '@/features/products/ProductDetailPage';
 import { ProductsPage } from '@/features/products/ProductsPage';
-import { SYNTHETIC_BATCHES, SYNTHETIC_INSPECTIONS, SYNTHETIC_PRODUCTS } from '@/lib/demo/syntheticData';
+import { SYNTHETIC_INSPECTIONS, SYNTHETIC_PRODUCTS } from '@/lib/demo/syntheticData';
 
 function renderRoute(element: React.ReactElement, path = '/', routePattern = '/') {
   return render(
@@ -30,16 +28,17 @@ describe('Part 3 — Products, Batches, Inspection Workflow, Result & Human Revi
     vi.restoreAllMocks();
   });
 
-  it('renders ProductsPage with search, category filter, card/table toggle, and Add Product modal', async () => {
+  it('renders ProductsPage with reconciled inspection totals, search, filters, card/table toggle, and Add Product modal', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
-    renderRoute(<ProductsPage />, '/products', '/products');
+    renderRoute(<ProductsPage />, '/demo/products', '/demo/products');
 
-    expect(await screen.findByText('10ml Amber Borosilicate Vial')).toBeInTheDocument();
-    expect(screen.getByText('SKU-409 · 11111111')).toBeInTheDocument();
+    expect((await screen.findAllByText('10ml Amber Borosilicate Vial')).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/SKU-409 · 11111111/)).toBeInTheDocument();
+    expect(screen.getByText('Total Inspections (Overview Match)')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Card view' }));
-    expect(screen.getByText('20ml Clear Sterile Vial')).toBeInTheDocument();
+    expect(screen.getAllByText('50ml Clear Sterile Glass Bottle').length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('button', { name: /Add Product/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -57,48 +56,27 @@ describe('Part 3 — Products, Batches, Inspection Workflow, Result & Human Revi
     );
 
     expect(await screen.findByText(`${product.name} (${product.product_code})`)).toBeInTheDocument();
-    expect(screen.getByText('Reference Images (3)')).toBeInTheDocument();
+    expect(screen.getByText('Reference Images (4)')).toBeInTheDocument();
     expect(screen.getByText('Associated Batches (1)')).toBeInTheDocument();
   });
 
-  it('renders BatchesPage with search, filters, and Create Batch modal', async () => {
+  it('validates video upload inside Continuous Video Inspection without removed manual product/batch fields', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
-    renderRoute(<BatchesPage />, '/batches', '/batches');
+    renderRoute(<ContinuousScanPage />, '/inspections/continuous', '/inspections/continuous');
 
-    expect(await screen.findByText('BATCH-2026-1218-A')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Create Batch/i }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('Create Production Batch')).toBeInTheDocument();
-  });
+    expect(screen.queryByLabelText(/Product Profile \*/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Production Batch/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Serial Number/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Barcode Value/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Operator Notes/i)).not.toBeInTheDocument();
 
-  it('renders BatchDetailPage with associated inspections and Inspect Unit link', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-    const batch = SYNTHETIC_BATCHES[0];
-
-    renderRoute(<BatchDetailPage />, `/batches/${batch.batch_id}`, '/batches/:batchId');
-
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const badFile = new File(['bad'], 'corrupt.txt', { type: 'text/plain' });
+    fireEvent.change(fileInput, { target: { files: [badFile] } });
     expect(
-      await screen.findByRole('heading', { name: batch.batch_code }),
+      await screen.findByText(/Unsupported file format "corrupt.txt"/i),
     ).toBeInTheDocument();
-    expect(screen.getByText('Associated Inspections (4)')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Inspect Unit in Batch/i })).toBeInTheDocument();
-  });
-
-  it('validates New Inspection upload form and supports inline Batch creation modal', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-
-    renderRoute(<ContinuousScanPage />, '/inspections/new', '/inspections/new');
-
-    expect(await screen.findByText(/10ml Amber Borosilicate Vial/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Start Inspection/i }));
-    expect(
-      await screen.findByText(/Upload or capture a product image before starting inspection/i),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /New Batch/i }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('renders InspectionResultPage with zoom controls, bounding boxes, score breakdown, and HumanReviewPanel validation', async () => {

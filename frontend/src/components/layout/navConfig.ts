@@ -15,7 +15,7 @@ export interface PrimaryTab {
 }
 
 /**
- * Exactly 5 primary sidebar navigation tabs per OptiGrade navigation architecture.
+ * 5 primary sidebar navigation tabs for INSPECTRA workstation navigation.
  */
 export const PRIMARY_NAV_TABS: PrimaryTab[] = [
   {
@@ -27,27 +27,20 @@ export const PRIMARY_NAV_TABS: PrimaryTab[] = [
   },
   {
     id: 'inspection',
-    label: 'Inspection',
-    to: '/inspections/new',
+    label: 'Continuous Inspection',
+    to: '/inspections/continuous',
     icon: Camera,
     matchPrefixes: ['/inspections'],
-    children: [
-      { label: 'Continuous Scan', to: '/inspections/new?mode=preview' },
-      { label: 'Image Upload', to: '/inspections/new?mode=upload' },
-      { label: 'Webcam Capture', to: '/inspections/new?mode=webcam' },
-      { label: 'Inspection Results', to: '/quality-control?view=results' },
-    ],
   },
   {
     id: 'production',
     label: 'Production Management',
     to: '/products',
     icon: Package,
-    matchPrefixes: ['/products', '/product-images', '/batches'],
+    matchPrefixes: ['/products', '/product-images'],
     children: [
       { label: 'Products', to: '/products' },
       { label: 'Product Images', to: '/product-images' },
-      { label: 'Batches', to: '/batches' },
     ],
   },
   {
@@ -58,20 +51,14 @@ export const PRIMARY_NAV_TABS: PrimaryTab[] = [
     matchPrefixes: ['/quality-control', '/analytics'],
     children: [
       { label: 'Quality Control & History', to: '/quality-control' },
-      { label: 'Analytics & Predictive', to: '/analytics' },
-      { label: 'Root Cause Analysis', to: '/analytics/root-cause' },
+      { label: 'Defect Trends & Predictive', to: '/analytics' },
     ],
   },
   {
     id: 'administration',
     label: 'Administration',
-    to: '/product-report',
+    to: '/settings/quality-rules',
     icon: Settings,
-    matchPrefixes: ['/product-report', '/reports', '/settings'],
-    children: [
-      { label: 'Product Reports', to: '/product-report' },
-      { label: 'Quality Rules & Settings', to: '/settings/quality-rules' },
-      { label: 'Camera Configuration', to: '/settings/cameras' },
-    ],
+    matchPrefixes: ['/settings'],
   },
 ];

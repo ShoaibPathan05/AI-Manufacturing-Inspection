@@ -20,11 +20,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <DemoModeProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <DemoModeProvider>
           <ToastProvider>{children}</ToastProvider>
-        </AuthProvider>
-      </DemoModeProvider>
+        </DemoModeProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

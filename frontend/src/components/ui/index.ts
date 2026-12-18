@@ -5,6 +5,7 @@ export * from './DataTable';
 export * from './DemoDataBanner';
 export * from './FeedbackStates';
 export * from './FilterBar';
+export * from './InspectraLogo';
 export * from './StatCard';
 export * from './StatusBadge';
 export * from './Toast';
