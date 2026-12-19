@@ -100,9 +100,11 @@ class FileSystemPatchCoreAdapter:
                 )
 
                 if manifest.artifact_format == "patchcore_npz":
-                    pred = PatchCoreMemoryBankRuntime(
-                        artifact_path,
-                        ai_model_root=cfg.AI_MODEL_ROOT,
+                    from ai_model.patchcore.memory_bank import get_cached_patchcore_runtime
+
+                    pred = get_cached_patchcore_runtime(
+                        str(artifact_path),
+                        ai_model_root=str(cfg.AI_MODEL_ROOT),
                     ).predict(
                         image.rgb_array,
                         anomaly_threshold=threshold,
@@ -157,6 +159,7 @@ class FileSystemPatchCoreAdapter:
 
                 elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
                 params["observed_image_anomaly_score"] = pred.anomaly_score
+                params["status_label"] = "Anomaly Detected" if pred.is_anomalous else "Normal"
                 return UnknownAnomalyRunResult(
                     model_name="PatchCore",
                     model_version=manifest.model_version,
@@ -165,6 +168,7 @@ class FileSystemPatchCoreAdapter:
                     duration_ms=elapsed_ms,
                     parameters=params,
                     warnings=[],
+                    evidence_heatmap_bytes=pred.heatmap_png_bytes,
                 )
             except Exception as exc:
                 logger.error("PatchCore execution failed cleanly: %s", exc.__class__.__name__)

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import ast
 import io
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -111,6 +113,23 @@ def render_yolo_annotated_jpeg(
     return buf.getvalue()
 
 
+def _parse_embedded_names(session: Any) -> dict[int, str]:
+    """Read embedded class id -> name mapping from Ultralytics ONNX metadata when present."""
+    try:
+        meta = session.get_modelmeta().custom_metadata_map or {}
+        raw_names = meta.get("names")
+        if not raw_names:
+            return {}
+        parsed = ast.literal_eval(raw_names)
+        if isinstance(parsed, dict):
+            return {int(k): str(v) for k, v in parsed.items()}
+        if isinstance(parsed, list):
+            return {idx: str(v) for idx, v in enumerate(parsed)}
+    except Exception:
+        return {}
+    return {}
+
+
 class OnnxYoloDetector:
     """Thread-safe ONNX Runtime inference engine for exported YOLO26s (NMS-free [1, 300, 6]) and YOLOv8 graphs."""
 
@@ -118,14 +137,13 @@ class OnnxYoloDetector:
         self,
         onnx_path: Path,
         *,
-        class_mapping: dict[int | str, str],
+        class_mapping: dict[int | str, str] | None = None,
         input_size: tuple[int, int] = (640, 640),
         iou_threshold: float = 0.50,
     ) -> None:
         import onnxruntime as ort
 
         self._onnx_path = Path(onnx_path).resolve()
-        self._class_mapping = {int(k): str(v) for k, v in class_mapping.items()}
         self._input_size = input_size
         self._iou_threshold = iou_threshold
         self._session = ort.InferenceSession(
@@ -133,6 +151,19 @@ class OnnxYoloDetector:
             providers=["CPUExecutionProvider"],
         )
         self._input_name = self._session.get_inputs()[0].name
+        embedded = _parse_embedded_names(self._session)
+        if class_mapping:
+            self._class_mapping = {int(k): str(v) for k, v in class_mapping.items()}
+        else:
+            self._class_mapping = embedded
+
+    @property
+    def class_mapping(self) -> dict[int, str]:
+        return dict(self._class_mapping)
+
+    @property
+    def is_coco_pretrained(self) -> bool:
+        return len(self._class_mapping) == 80 and self._class_mapping.get(0) == "person"
 
     def predict(
         self,
@@ -265,3 +296,21 @@ class OnnxYoloDetector:
                 )
             )
         return results
+
+
+@lru_cache(maxsize=4)
+def get_cached_yolo_detector(
+    onnx_path: str,
+    *,
+    input_size: tuple[int, int] = (640, 640),
+    iou_threshold: float = 0.50,
+    class_mapping_items: tuple[tuple[int, str], ...] | None = None,
+) -> OnnxYoloDetector:
+    """Reuse loaded CPU ONNX Runtime session across frames/videos to conserve RAM."""
+    mapping = {int(k): v for k, v in class_mapping_items} if class_mapping_items else None
+    return OnnxYoloDetector(
+        Path(onnx_path),
+        class_mapping=mapping,
+        input_size=input_size,
+        iou_threshold=iou_threshold,
+    )

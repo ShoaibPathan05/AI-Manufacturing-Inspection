@@ -11,6 +11,7 @@ import type {
   Inspection,
   InspectionAccepted,
   InspectionListFilters,
+  ModelsOverviewRecord,
   PredictiveQuality,
   Product,
   ProductReferenceImage,
@@ -565,6 +566,9 @@ export const settingsApi = {
 };
 
 export const modelsApi = {
+  list: () =>
+    apiRequest<ModelsOverviewRecord>(ENDPOINTS.models, { method: 'GET' }),
+
   getReadiness: () =>
     apiRequest<FamilyReadinessRecord[]>(ENDPOINTS.modelsReadiness, { method: 'GET' }),
 };
@@ -578,6 +582,7 @@ export const videosApi = {
       camera_view?: string;
       product_id?: string;
       batch_id?: string;
+      sample_fps?: number;
       auto_start?: boolean;
     },
     options?: { onUploadProgress?: (percent: number) => void; signal?: AbortSignal },
@@ -589,6 +594,9 @@ export const videosApi = {
     if (params.camera_view) formData.append('camera_view', params.camera_view);
     if (params.product_id) formData.append('product_id', params.product_id);
     if (params.batch_id) formData.append('batch_id', params.batch_id);
+    if (typeof params.sample_fps === 'number') {
+      formData.append('sample_fps', String(params.sample_fps));
+    }
     formData.append('auto_start', String(Boolean(params.auto_start)));
 
     return apiRequest<VideoUploadResult>(ENDPOINTS.videos, {

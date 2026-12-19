@@ -412,6 +412,33 @@ export interface FamilyReadinessRecord {
   limitations: string[];
 }
 
+export interface RegisteredManifestSummary {
+  model_id: string;
+  model_version: string;
+  model_type: string;
+  artifact_format: string;
+  product_families: string[];
+  product_profiles: string[];
+  status: string;
+  dataset_version: string;
+  calibrated_thresholds: Record<string, number>;
+  validation_metrics: Record<string, unknown>;
+}
+
+export interface ModelsOverviewRecord {
+  device: string;
+  base_artifacts: Array<{
+    model_name: string;
+    capability: string;
+    defect_fine_tuned: boolean;
+    checkpoint_available: boolean;
+    onnx_available: boolean;
+    onnxruntime_installed: boolean;
+    notes: string;
+  }>;
+  registered_manifests: RegisteredManifestSummary[];
+}
+
 export type BackendVideoStatus =
   | 'UPLOADED'
   | 'QUEUED'

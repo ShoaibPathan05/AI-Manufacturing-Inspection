@@ -60,6 +60,7 @@ async def upload_video(
     camera_view: Annotated[str | None, Form()] = None,
     product_id: Annotated[str | None, Form()] = None,
     batch_id: Annotated[str | None, Form()] = None,
+    sample_fps: Annotated[float, Form()] = 3.0,
     auto_start: Annotated[bool, Form()] = False,
 ) -> ApiEnvelope[VideoUploadOut]:
     data = await video_service.upload_video(
@@ -73,6 +74,7 @@ async def upload_video(
         camera_view=camera_view,
         product_id=_parse_optional_uuid(product_id, "product_id"),
         batch_id=_parse_optional_uuid(batch_id, "batch_id"),
+        sample_fps=sample_fps,
         auto_start=auto_start,
     )
     return ApiEnvelope(data=data, meta=ResponseMeta(request_id=request_id))

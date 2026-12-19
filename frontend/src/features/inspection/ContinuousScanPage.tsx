@@ -35,6 +35,7 @@ import {
   QUERY_KEYS,
   useInspections,
   useModelReadiness,
+  useModelsOverview,
   useProducts,
   useVideoDetail,
   useVideos,
@@ -184,6 +185,7 @@ export function ContinuousScanPage() {
   const inspectionsQuery = useInspections({ page: 1, page_size: 200 });
   const productsQuery = useProducts({ page: 1, page_size: 50 });
   const modelReadinessQuery = useModelReadiness();
+  const modelsOverviewQuery = useModelsOverview();
   const videosQuery = useVideos({ page: 1, page_size: 25 });
 
   const [workspaceVersion, setWorkspaceVersion] = useState(0);
@@ -235,6 +237,41 @@ export function ContinuousScanPage() {
     () => familyOptions.find((f) => f.family_id === selectedFamily) ?? null,
     [familyOptions, selectedFamily],
   );
+
+  const compatiblePatchCoreProfiles = useMemo(() => {
+    const manifests = modelsOverviewQuery.data?.data?.registered_manifests ?? [];
+    const seen = new Set<string>();
+    const items: Array<{ profile: string; modelId: string; dataset: string }> = [];
+    for (const m of manifests) {
+      if (
+        m.model_type === 'patchcore_anomaly' &&
+        m.status === 'approved' &&
+        m.product_families.includes(selectedFamily)
+      ) {
+        for (const prof of m.product_profiles ?? []) {
+          if (!seen.has(prof)) {
+            seen.add(prof);
+            items.push({ profile: prof, modelId: m.model_id, dataset: m.dataset_version });
+          }
+        }
+      }
+    }
+    return items;
+  }, [modelsOverviewQuery.data, selectedFamily]);
+
+  const [selectedReferenceProfile, setSelectedReferenceProfile] = useState<string>('');
+  useEffect(() => {
+    if (compatiblePatchCoreProfiles.length > 0) {
+      const stillValid = compatiblePatchCoreProfiles.some(
+        (p) => p.profile === selectedReferenceProfile,
+      );
+      if (!stillValid) {
+        setSelectedReferenceProfile(compatiblePatchCoreProfiles[0].profile);
+      }
+    } else {
+      setSelectedReferenceProfile('');
+    }
+  }, [compatiblePatchCoreProfiles, selectedReferenceProfile]);
 
   const [activeBackendVideoId, setActiveBackendVideoId] = useState<string | null>(null);
   const activeBackendVideoQuery = useVideoDetail(
@@ -428,7 +465,10 @@ export function ContinuousScanPage() {
           {
             video: videoFile,
             product_family: selectedFamily,
+            product_profile: selectedReferenceProfile || undefined,
+            camera_view: selectedReferenceProfile ? 'top_down' : undefined,
             product_id: selectedProduct?.product_id,
+            sample_fps: samplingFps,
             auto_start: false,
           },
           {
@@ -809,6 +849,31 @@ export function ContinuousScanPage() {
               </select>
             </div>
 
+            {useBackendPipeline ? (
+              <div>
+                <label htmlFor="video-ref-profile-select" className="sr-only">
+                  PatchCore Reference Bank
+                </label>
+                <select
+                  id="video-ref-profile-select"
+                  value={selectedReferenceProfile}
+                  onChange={(e) => setSelectedReferenceProfile(e.target.value)}
+                  disabled={videoStage === 'processing' || compatiblePatchCoreProfiles.length === 0}
+                  className="h-9 rounded-xl border border-outline/25 bg-surface px-2.5 text-xs font-semibold text-inverse-surface focus:border-primary focus:outline-none"
+                >
+                  {compatiblePatchCoreProfiles.length === 0 ? (
+                    <option value="">PatchCore Bank: None (Not Evaluated)</option>
+                  ) : (
+                    compatiblePatchCoreProfiles.map((p) => (
+                      <option key={p.profile} value={p.profile}>
+                        PatchCore: {p.profile}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+            ) : null}
+
             {products.length > 0 ? (
               <div>
                 <label htmlFor="video-profile-select" className="sr-only">
@@ -993,6 +1058,52 @@ export function ContinuousScanPage() {
                         }}
                       />
                     </div>
+                    {useBackendPipeline && (videoStage === 'processing' || activeBackendVideo) ? (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5 text-[10px] font-mono">
+                        {(() => {
+                          const backendStage = String(
+                            activeBackendVideo?.summary?.current_stage ?? '',
+                          );
+                          const st = activeBackendVideo?.status;
+                          const pct = activeBackendVideo?.progress_percent ?? 0;
+                          const stageIndex =
+                            st === 'COMPLETED' || st === 'PARTIALLY_COMPLETED'
+                              ? 7
+                              : backendStage === 'GENERATING_REPORT' || pct >= 90
+                                ? 6
+                                : backendStage === 'ANALYSING_ANOMALIES' || pct >= 45
+                                  ? 5
+                                  : backendStage === 'DETECTING_AND_TRACKING' || pct >= 15
+                                    ? 4
+                                    : backendStage === 'EXTRACTING_FRAMES' || pct >= 10
+                                      ? 2
+                                      : uploadPercent >= 100
+                                        ? 1
+                                        : 0;
+                          return [
+                            '1. Uploading video',
+                            '2. Validating video',
+                            '3. Extracting frames',
+                            '4. Detecting products',
+                            '5. Tracking products',
+                            '6. Analysing anomalies',
+                            '7. Generating report',
+                            '8. Completed',
+                          ].map((label, idx) => (
+                            <span
+                              key={label}
+                              className={`rounded-pill border px-2 py-0.5 ${
+                                idx <= stageIndex
+                                  ? 'border-primary/30 bg-secondary-container text-primary font-semibold'
+                                  : 'border-outline-subtle bg-surface text-secondary'
+                              }`}
+                            >
+                              {label}
+                            </span>
+                          ));
+                        })()}
+                      </div>
+                    ) : null}
                   </div>
 
                   {videoError ? (
@@ -1380,27 +1491,33 @@ export function ContinuousScanPage() {
                       </p>
                       <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
                         <div className="rounded-lg border border-outline-subtle bg-surface-card p-2">
-                          <span className="block text-[10px] text-secondary">Quality Score</span>
+                          <span className="block text-[10px] text-secondary">Status / Obs.</span>
                           <strong className="text-inverse-surface">
-                            {activeTrackedProduct.quality_score !== null
-                              ? `${activeTrackedProduct.quality_score}/100`
-                              : 'N/A'}
+                            {String(
+                              activeTrackedProduct.scoring_breakdown?.status_label ??
+                                activeTrackedProduct.decision,
+                            )}{' '}
+                            ({Number(activeTrackedProduct.scoring_breakdown?.observation_count ?? 1)}x)
                           </strong>
                         </div>
                         <div className="rounded-lg border border-outline-subtle bg-surface-card p-2">
-                          <span className="block text-[10px] text-secondary">Anomaly Score</span>
+                          <span className="block text-[10px] text-secondary">
+                            Anomaly Distance (Uncalibrated)
+                          </span>
                           <strong className="text-inverse-surface">
                             {activeTrackedProduct.anomaly_score !== null
                               ? activeTrackedProduct.anomaly_score.toFixed(4)
-                              : 'Unavailable'}
+                              : 'Not Evaluated'}
                           </strong>
                         </div>
                         <div className="rounded-lg border border-outline-subtle bg-surface-card p-2">
-                          <span className="block text-[10px] text-secondary">YOLO Conf.</span>
+                          <span className="block text-[10px] text-secondary">Time Window / Quality</span>
                           <strong className="text-inverse-surface">
-                            {activeTrackedProduct.detection_confidence !== null
-                              ? `${Math.round(activeTrackedProduct.detection_confidence * 100)}%`
-                              : '—'}
+                            {activeTrackedProduct.first_timestamp_sec.toFixed(1)}s–
+                            {activeTrackedProduct.last_timestamp_sec.toFixed(1)}s ·{' '}
+                            {activeTrackedProduct.quality_score !== null
+                              ? `${activeTrackedProduct.quality_score}/100`
+                              : 'N/A'}
                           </strong>
                         </div>
                       </div>

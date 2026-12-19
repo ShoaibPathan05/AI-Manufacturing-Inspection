@@ -51,10 +51,13 @@ async def upload_video(
     camera_view: str | None = None,
     product_id: uuid.UUID | None = None,
     batch_id: uuid.UUID | None = None,
+    sample_fps: float = 3.0,
     auto_start: bool = False,
 ) -> VideoUploadOut:
     """Validate uploaded MP4/AVI/MOV video, store locally, and optionally queue processing."""
     ensure_demo_scope_rows(db, ctx)
+
+    clamped_sample_fps = max(0.5, min(15.0, float(sample_fps)))
 
     if product_id is not None:
         prod = product_repo.get_product(db, factory_id=ctx.factory_id, product_id=product_id)
@@ -84,7 +87,10 @@ async def upload_video(
     )
 
     initial_status = VideoJobStatus.QUEUED if auto_start else VideoJobStatus.UPLOADED
-    initial_summary: dict[str, object] = {}
+    initial_summary: dict[str, object] = {
+        "sample_fps": clamped_sample_fps,
+        "current_stage": "QUEUED" if auto_start else "VALIDATED",
+    }
     if product_profile and product_profile.strip():
         initial_summary["product_profile"] = product_profile.strip().lower()
     if camera_view and camera_view.strip():

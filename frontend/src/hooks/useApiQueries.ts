@@ -44,6 +44,7 @@ export const QUERY_KEYS = {
   rootCause: (inspectionId: string) => ['inspections', inspectionId, 'root-cause'] as const,
   qualityRules: ['settings', 'quality-rules'] as const,
   reportDetail: (reportId: string) => ['reports', reportId] as const,
+  modelsOverview: ['models', 'overview'] as const,
   modelReadiness: ['models', 'readiness'] as const,
   videos: (params?: { page?: number; page_size?: number }) => ['videos', params] as const,
   videoDetail: (videoId: string) => ['videos', videoId] as const,
@@ -286,6 +287,15 @@ export function useUpdateQualityRules() {
 export function useRequestReport() {
   return useMutation({
     mutationFn: (payload: ReportRequestPayload) => reportsApi.request(payload),
+  });
+}
+
+export function useModelsOverview() {
+  return useQuery({
+    queryKey: QUERY_KEYS.modelsOverview,
+    queryFn: () => modelsApi.list(),
+    retry: 0,
+    staleTime: 60_000,
   });
 }
 

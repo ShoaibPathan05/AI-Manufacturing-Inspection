@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -206,16 +207,41 @@ def process_video_inspection_job(
         )
 
     tmp_video_path: str | None = None
+    proc_started = time.perf_counter()
     try:
         raw_video = active_storage.get_bytes(storage_key)
         fd, tmp_video_path = tempfile.mkstemp(prefix="vidproc-", suffix=ext)
         with os.fdopen(fd, "wb") as handle:
             handle.write(raw_video)
 
+        sample_fps = float(vid_meta.get("sample_fps") or 3.0)
+        with session_scope() as db:
+            vid_row = db.scalar(select(VideoInspection).where(VideoInspection.id == video_id))
+            if vid_row is not None:
+                cur_sum = dict(vid_row.summary_json or {})
+                cur_sum["current_stage"] = "EXTRACTING_FRAMES"
+                vid_row.summary_json = cur_sum
+                vid_row.progress_percent = 10.0
+
+        def _on_frame_progress(sampled_cnt: int, est_total: int, tracks_cnt: int) -> None:
+            ratio = min(1.0, float(sampled_cnt) / float(max(1, est_total)))
+            with session_scope() as db:
+                vid_row = db.scalar(select(VideoInspection).where(VideoInspection.id == video_id))
+                if vid_row is not None:
+                    vid_row.frames_inspected = sampled_cnt
+                    vid_row.total_products_detected = tracks_cnt
+                    vid_row.progress_percent = round(10.0 + ratio * 35.0, 1)
+                    cur_sum = dict(vid_row.summary_json or {})
+                    cur_sum["current_stage"] = "DETECTING_AND_TRACKING"
+                    vid_row.summary_json = cur_sum
+
         yolo_onnx = (settings.AI_MODEL_ROOT / "weights" / "pretrained" / "yolo26s.onnx").resolve()
         proc_out = extract_and_track_products(
             Path(tmp_video_path),
+            sample_fps=sample_fps,
             yolo_onnx_path=yolo_onnx if yolo_onnx.is_file() else None,
+            product_family=product_family,
+            progress_callback=_on_frame_progress,
         )
 
         with session_scope() as db:
@@ -231,7 +257,20 @@ def process_video_inspection_job(
             video.frames_inspected = proc_out.sampled_frames
             video.total_products_detected = len(proc_out.tracks)
             video.tracking_failures_count = proc_out.tracking_failures_count
-            video.progress_percent = 40.0
+            video.progress_percent = 45.0
+            cur_sum = dict(video.summary_json or {})
+            cur_sum.update(
+                {
+                    "current_stage": "ANALYSING_ANOMALIES",
+                    "decoded_frames": proc_out.decoded_frames,
+                    "sampled_frames": proc_out.sampled_frames,
+                    "skipped_frames": proc_out.skipped_frames,
+                    "corrupted_frames": proc_out.corrupted_frames,
+                    "yolo_detector_active": proc_out.yolo_detector_active,
+                    "yolo_detections_count": proc_out.yolo_detections_count,
+                }
+            )
+            video.summary_json = cur_sum
             # Clean previous partial tracks on retry
             db.execute(delete(TrackedProduct).where(TrackedProduct.video_inspection_id == video_id))
 
@@ -259,19 +298,117 @@ def process_video_inspection_job(
                 crop_stored = active_storage.put_bytes(crop_key, tr.crop_jpeg_bytes, "image/jpeg")
                 thumbnails[crop_key] = tr.crop_jpeg_bytes
 
-                preprocessed = preprocess_image_bytes(tr.crop_jpeg_bytes)
-                combined = orchestrator.run(
-                    preprocessed,
-                    product_id=product_id,
-                    reference_profile_status=product_ref_status,
-                    product_context=product_ctx,
-                    settings=settings,
-                )
+                obs_crops = tr.observations if tr.observations else []
+                obs_evals: list[dict[str, Any]] = []
+                obs_runs: list[tuple[float, bool, Any, Any, dict[str, Any]]] = []
+                best_combined = None
+                best_preprocessed = None
+                best_obs_anom = -1.0
+
+                if obs_crops:
+                    for obs in obs_crops[:3]:
+                        pre = preprocess_image_bytes(obs.crop_jpeg_bytes)
+                        res = orchestrator.run(
+                            pre,
+                            product_id=product_id,
+                            reference_profile_status=product_ref_status,
+                            product_context=product_ctx,
+                            settings=settings,
+                        )
+                        obs_score: float | None = None
+                        if res.anomaly_result.inference_status == "success":
+                            raw_s = res.anomaly_result.parameters.get("observed_image_anomaly_score")
+                            if isinstance(raw_s, (int, float)):
+                                obs_score = float(raw_s)
+                        obs_is_anom = bool(res.anomaly_result.anomalies)
+                        obs_entry = {
+                            "frame_index": obs.frame_index,
+                            "timestamp_sec": obs.timestamp_sec,
+                            "sharpness": obs.sharpness,
+                            "anomaly_score": obs_score,
+                            "is_anomalous": obs_is_anom,
+                        }
+                        obs_evals.append(obs_entry)
+                        rank_val = obs_score if obs_score is not None else -0.5
+                        obs_runs.append((rank_val, obs_is_anom, res, pre, obs_entry))
+                        if best_combined is None or rank_val > best_obs_anom:
+                            best_obs_anom = rank_val
+                            best_combined = res
+                            best_preprocessed = pre
+
+                    # Multi-observation noise guard: if 3+ frames were evaluated and only 1 marginal
+                    # frame spiked (< 1.35x threshold) while the median frame is Normal, do not let one
+                    # noisy frame override the consensus of Normal frames.
+                    eval_scores = sorted(r[0] for r in obs_runs if r[0] >= 0.0)
+                    anom_runs = [r for r in obs_runs if r[1]]
+                    if len(eval_scores) >= 3 and len(anom_runs) == 1:
+                        median_val = eval_scores[len(eval_scores) // 2]
+                        thr_val = float(
+                            best_combined.anomaly_result.parameters.get(
+                                "anomaly_threshold", settings.PATCHCORE_ANOMALY_THRESHOLD
+                            )
+                        )
+                        if median_val < thr_val and anom_runs[0][0] < thr_val * 1.35:
+                            normal_runs = sorted([r for r in obs_runs if not r[1]], key=lambda x: x[0])
+                            if normal_runs:
+                                rep = normal_runs[len(normal_runs) // 2]
+                                best_combined = rep[2]
+                                best_preprocessed = rep[3]
+
+                    combined = best_combined
+                    preprocessed = best_preprocessed
+                else:
+                    preprocessed = preprocess_image_bytes(tr.crop_jpeg_bytes)
+                    combined = orchestrator.run(
+                        preprocessed,
+                        product_id=product_id,
+                        reference_profile_status=product_ref_status,
+                        product_context=product_ctx,
+                        settings=settings,
+                    )
+
+                assert combined is not None and preprocessed is not None
 
                 annotated_key: str | None = None
                 heatmap_key: str | None = None
                 scoring_inputs: list[DefectScoringInput] = []
                 defect_rows: list[Defect] = []
+
+                if combined.known_result.annotated_evidence_bytes is not None:
+                    ev_key = build_scoped_object_key(
+                        BUCKET_INSPECTION_EVIDENCE,
+                        f"{video_id}/{tr.tracking_label}_yolo.jpg",
+                    )
+                    active_storage.put_bytes(
+                        ev_key, combined.known_result.annotated_evidence_bytes, "image/jpeg"
+                    )
+                    annotated_key = ev_key
+                    thumbnails[ev_key] = combined.known_result.annotated_evidence_bytes
+                elif yolo_onnx.is_file():
+                    try:
+                        from ai_model.yolo.onnx_runner import (
+                            get_cached_yolo_detector,
+                            render_yolo_annotated_jpeg,
+                        )
+
+                        y_det = get_cached_yolo_detector(str(yolo_onnx))
+                        y_out = y_det.predict(
+                            preprocessed.rgb_array,
+                            confidence_threshold=settings.YOLO_DEFAULT_CONFIDENCE_THRESHOLD,
+                        )
+                        if y_out.detections:
+                            ann_bytes = render_yolo_annotated_jpeg(
+                                preprocessed.rgb_array, y_out.detections
+                            )
+                            ev_key = build_scoped_object_key(
+                                BUCKET_INSPECTION_EVIDENCE,
+                                f"{video_id}/{tr.tracking_label}_yolo.jpg",
+                            )
+                            active_storage.put_bytes(ev_key, ann_bytes, "image/jpeg")
+                            annotated_key = ev_key
+                            thumbnails[ev_key] = ann_bytes
+                    except Exception:
+                        pass
 
                 for det in combined.known_result.detections:
                     bbox_dict = det.bbox.model_dump() if det.bbox else None
@@ -329,6 +466,17 @@ def process_video_inspection_job(
                     obs = combined.anomaly_result.parameters.get("observed_image_anomaly_score")
                     if isinstance(obs, (int, float)):
                         max_anom = float(obs)
+                    if combined.anomaly_result.evidence_heatmap_bytes and heatmap_key is None:
+                        hm_key = build_scoped_object_key(
+                            BUCKET_INSPECTION_EVIDENCE,
+                            f"{video_id}/{tr.tracking_label}_heatmap.png",
+                        )
+                        active_storage.put_bytes(
+                            hm_key, combined.anomaly_result.evidence_heatmap_bytes, "image/png"
+                        )
+                        heatmap_key = hm_key
+                        thumbnails[hm_key] = combined.anomaly_result.evidence_heatmap_bytes
+
                 for anom in combined.anomaly_result.anomalies:
                     max_anom = max(max_anom or 0.0, anom.anomaly_score)
                     bbox_dict = anom.bbox.model_dump() if anom.bbox else None
@@ -380,18 +528,75 @@ def process_video_inspection_job(
                         )
                     )
 
+                patchcore_ran = combined.anomaly_result.inference_status == "success"
                 both_unavailable = (
                     combined.known_result.inference_status != "success"
-                    and combined.anomaly_result.inference_status != "success"
+                    and not patchcore_ran
                 )
-                if both_unavailable:
-                    quality_score: float | None = None
-                    decision = Decision.MANUAL_REVIEW
-                    breakdown: dict[str, Any] = {
-                        "status": "NOT_ENOUGH_EVIDENCE",
-                        "reason": "Both YOLO and PatchCore models were unavailable for this product profile.",
-                    }
-                    top_severity: Severity | None = None
+                # Multi-observation aggregation guard: suppress marginal single-frame outlier across 3+ frames,
+                # or route split/high-spike single-frame ambiguity to Uncertain / MANUAL_REVIEW.
+                anom_threshold = float(
+                    combined.anomaly_result.parameters.get(
+                        "anomaly_threshold", settings.PATCHCORE_ANOMALY_THRESHOLD
+                    )
+                )
+                evaluated_obs = [o for o in obs_evals if o["anomaly_score"] is not None]
+                anom_obs = [o for o in evaluated_obs if o["is_anomalous"]]
+                sorted_obs_scores = sorted(float(o["anomaly_score"]) for o in evaluated_obs)
+                median_obs_score = (
+                    sorted_obs_scores[len(sorted_obs_scores) // 2] if sorted_obs_scores else None
+                )
+                outlier_suppressed = (
+                    len(evaluated_obs) >= 3
+                    and len(anom_obs) == 1
+                    and median_obs_score is not None
+                    and median_obs_score < anom_threshold
+                    and float(anom_obs[0]["anomaly_score"]) < anom_threshold * 1.35
+                )
+                marginal_single_noise = (
+                    not outlier_suppressed
+                    and len(evaluated_obs) >= 2
+                    and len(anom_obs) == 1
+                    and max_anom is not None
+                )
+
+                if both_unavailable or not patchcore_ran:
+                    if not patchcore_ran and not combined.known_result.detections:
+                        quality_score: float | None = None
+                        decision = Decision.MANUAL_REVIEW
+                        status_label = "Not Evaluated"
+                        breakdown: dict[str, Any] = {
+                            "status": "NOT_ENOUGH_EVIDENCE",
+                            "status_label": status_label,
+                            "observation_count": tr.observation_count,
+                            "observations_evaluated": obs_evals,
+                            "score_semantics": "PatchCore anomaly reference bank unavailable for this profile; numeric quality score withheld.",
+                            "reason": "PatchCore anomaly evaluation was unavailable and YOLO26s is pretrained COCO only (not defect-trained).",
+                        }
+                        top_severity: Severity | None = None
+                    else:
+                        eval_res = evaluate_quality_decision(
+                            defects=scoring_inputs,
+                            inference_status=combined.overall_status,
+                            rules=rules_cfg,
+                            rule_version=rule_version,
+                        )
+                        quality_score = eval_res.quality_score
+                        decision = eval_res.decision
+                        status_label = "Anomaly Detected" if defect_rows else "Uncertain"
+                        breakdown = dict(eval_res.score_breakdown or {})
+                        breakdown.update(
+                            {
+                                "status_label": status_label,
+                                "observation_count": tr.observation_count,
+                                "observations_evaluated": obs_evals,
+                            }
+                        )
+                        top_severity = (
+                            max((d.severity for d in defect_rows), key=lambda s: s.value)
+                            if defect_rows
+                            else None
+                        )
                 else:
                     eval_res = evaluate_quality_decision(
                         defects=scoring_inputs,
@@ -401,9 +606,25 @@ def process_video_inspection_job(
                     )
                     quality_score = eval_res.quality_score
                     decision = eval_res.decision
+                    if marginal_single_noise:
+                        decision = Decision.MANUAL_REVIEW
+                        status_label = "Uncertain"
+                    elif combined.anomaly_result.anomalies or defect_rows:
+                        status_label = "Anomaly Detected"
+                    else:
+                        status_label = "Normal"
                     if tr.tracking_status != "tracked" and decision == Decision.PASS:
                         decision = Decision.MANUAL_REVIEW
-                    breakdown = eval_res.score_breakdown
+                    breakdown = dict(eval_res.score_breakdown or {})
+                    breakdown.update(
+                        {
+                            "status_label": status_label,
+                            "observation_count": tr.observation_count,
+                            "observations_evaluated": obs_evals,
+                            "anomaly_threshold": anom_threshold,
+                            "score_semantics": "PatchCore anomaly_score is an uncalibrated distance score (not a calibrated probability percentage).",
+                        }
+                    )
                     top_severity = (
                         max((d.severity for d in defect_rows), key=lambda s: s.value)
                         if defect_rows
@@ -529,7 +750,16 @@ def process_video_inspection_job(
             )
             vid_row.completed_at = utc_now()
             vid_row.progress_percent = 95.0
+            processing_secs = round(time.perf_counter() - proc_started, 2)
             vid_row.summary_json = {
+                "current_stage": "GENERATING_REPORT",
+                "sample_fps": sample_fps,
+                "total_decoded_frames": proc_out.decoded_frames,
+                "sampled_frames": proc_out.sampled_frames,
+                "skipped_frames": proc_out.skipped_frames,
+                "corrupted_frames": proc_out.corrupted_frames,
+                "yolo_detector_active": proc_out.yolo_detector_active,
+                "yolo_detections_count": proc_out.yolo_detections_count,
                 "total_products_detected": len(proc_out.tracks),
                 "passed_count": passed_cnt,
                 "failed_count": failed_cnt,
@@ -537,6 +767,7 @@ def process_video_inspection_job(
                 "tracking_failures_count": proc_out.tracking_failures_count,
                 "empty_frames": proc_out.empty_frames,
                 "blurry_frames": proc_out.blurry_frames,
+                "processing_duration_seconds": processing_secs,
                 "notes": proc_out.notes + partial_errors,
             }
 
@@ -578,6 +809,9 @@ def process_video_inspection_job(
 
             vid_row.report_id = rep.id
             vid_row.progress_percent = 100.0
+            done_sum = dict(vid_row.summary_json or {})
+            done_sum["current_stage"] = "COMPLETED"
+            vid_row.summary_json = done_sum
     except Exception as exc:
         logger.exception("Video inspection job %s failed", video_id)
         with session_scope() as db:

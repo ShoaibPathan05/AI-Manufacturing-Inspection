@@ -94,6 +94,7 @@ class KnownDefectRunResult:
     duration_ms: float | None = None
     parameters: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    annotated_evidence_bytes: bytes | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +108,7 @@ class UnknownAnomalyRunResult:
     duration_ms: float | None = None
     parameters: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    evidence_heatmap_bytes: bytes | None = None
 
 
 @dataclass(frozen=True, slots=True)

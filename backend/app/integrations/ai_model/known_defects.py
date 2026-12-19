@@ -127,17 +127,19 @@ class FileSystemYOLOAdapter:
                 reported_model_name = "YOLO26s"
 
         from ai_model.yolo.onnx_runner import (
-            OnnxYoloDetector,
             YoloBoxDetection,
+            get_cached_yolo_detector,
             render_yolo_annotated_jpeg,
         )
 
         # Path A: ONNX Runtime execution (available in lightweight Python backend environment)
         if selected_format == "onnx":
             try:
-                detector = OnnxYoloDetector(
-                    selected_artifact,
-                    class_mapping=class_mapping,
+                detector = get_cached_yolo_detector(
+                    str(selected_artifact),
+                    class_mapping_items=tuple(sorted((int(k), str(v)) for k, v in class_mapping.items()))
+                    if class_mapping
+                    else None,
                     iou_threshold=iou_threshold,
                 )
                 out = detector.predict(

@@ -364,3 +364,186 @@ def test_video_real_visa_pcb1_patchcore_inference(
             session.execute(delete(User).where(User.factory_id == factory_id))
             session.execute(delete(Factory).where(Factory.id == factory_id))
             session.commit()
+
+
+def test_yolo26s_onnx_autoloads_coco_names_and_runs_inference() -> None:
+    """Verify YOLO26s ONNX loads embedded 80 COCO class names automatically and detects real bottle."""
+    settings = get_settings()
+    yolo_onnx = (settings.AI_MODEL_ROOT / "weights" / "pretrained" / "yolo26s.onnx").resolve()
+    sample_img = (
+        Path(__file__).resolve().parents[3]
+        / "frontend"
+        / "src"
+        / "assets"
+        / "samples"
+        / "clear-bottle-sample.jpg"
+    )
+    if not yolo_onnx.is_file() or not sample_img.is_file():
+        pytest.skip("yolo26s.onnx or sample bottle image unavailable.")
+
+    import sys
+
+    if str((settings.AI_MODEL_ROOT / "src").resolve()) not in sys.path:
+        sys.path.insert(0, str((settings.AI_MODEL_ROOT / "src").resolve()))
+    from ai_model.yolo.onnx_runner import get_cached_yolo_detector
+
+    det = get_cached_yolo_detector(str(yolo_onnx))
+    assert det.is_coco_pretrained is True
+    assert len(det.class_mapping) == 80
+
+    bgr = cv2.imread(str(sample_img))
+    assert bgr is not None
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    out = det.predict(rgb, confidence_threshold=0.25)
+    assert any(d.defect_type == "bottle" and d.confidence >= 0.40 for d in out.detections)
+
+
+def test_processor_rejects_corrupted_zero_frame_video(tmp_path: Path) -> None:
+    """Corrupted or 0-frame video files must raise an error rather than returning empty success."""
+    bad_file = tmp_path / "corrupt.mp4"
+    bad_file.write_bytes(b"not-a-valid-mp4-stream-0000")
+    with pytest.raises(ValueError):
+        extract_and_track_products(bad_file)
+
+
+def test_video_real_normal_vs_anomalous_visa_pcb1_pipeline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End-to-end test: real Normal + Anomalous VisA PCB1 products on conveyor -> tracking, multi-obs PatchCore, heatmaps, PDF."""
+    ok, err = check_database_connectivity()
+    if not ok:
+        pytest.skip(f"BLOCKED: PostgreSQL test server unavailable ({err})")
+
+    settings = get_settings()
+    if "test" not in (settings.effective_database_url or "").lower():
+        pytest.fail("Refusing PostgreSQL test outside test database.")
+
+    pcb_base = settings.AI_MODEL_ROOT / "datasets" / "raw" / "visa_extracted" / "pcb1" / "Data" / "Images"
+    normal_img_path = pcb_base / "Normal" / "0000.JPG"
+    anom_img_path = pcb_base / "Anomaly" / "001.JPG"
+    pcb_manifest = (
+        settings.AI_MODEL_ROOT / "manifests" / "patchcore-visa-pcb1-top-down__v1.0.0.json"
+    )
+    if not normal_img_path.is_file() or not anom_img_path.is_file() or not pcb_manifest.is_file():
+        pytest.skip("VisA PCB1 Normal/Anomaly images or manifest not present on disk.")
+
+    norm_bgr = cv2.resize(cv2.imread(str(normal_img_path)), (320, 320))
+    anom_bgr = cv2.resize(cv2.imread(str(anom_img_path)), (320, 320))
+
+    fd, tmp_vid = tempfile.mkstemp(prefix="realpcb_dual-", suffix=".mp4")
+    os.close(fd)
+    try:
+        writer = cv2.VideoWriter(tmp_vid, cv2.VideoWriter_fourcc(*"mp4v"), 10.0, (720, 480))
+        assert writer.isOpened()
+        for i in range(32):
+            frame = np.full((480, 720, 3), 24, dtype=np.uint8)
+            if i < 12:
+                x1 = 10 + i * 30
+                frame[80:400, x1 : x1 + 320] = norm_bgr
+            if i >= 20:
+                x2 = 10 + (i - 20) * 30
+                frame[80:400, x2 : x2 + 320] = anom_bgr
+            writer.write(frame)
+        writer.release()
+        vid_bytes = Path(tmp_vid).read_bytes()
+    finally:
+        if os.path.exists(tmp_vid):
+            os.remove(tmp_vid)
+
+    monkeypatch.setenv("LOCAL_STORAGE_DIR", str(tmp_path / "storage"))
+    get_settings.cache_clear()
+    test_settings = get_settings()
+
+    factory_id = uuid.uuid4()
+    user_id = uuid.uuid4()
+    with Session(get_engine()) as session:
+        session.add(Factory(id=factory_id, name=f"DualPCB Plant {factory_id.hex[:6]}", settings={}))
+        session.add(
+            User(
+                id=user_id,
+                factory_id=factory_id,
+                name="DualPCB Inspector",
+                email=f"dual-{user_id.hex[:6]}@test.local",
+                role="admin",
+            )
+        )
+        session.commit()
+
+    token = jwt.encode(
+        {
+            "sub": str(user_id),
+            "factory_id": str(factory_id),
+            "role": "admin",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=30),
+        },
+        test_settings.SECRET_KEY,
+        algorithm=test_settings.JWT_ALGORITHM,
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    app = create_app(test_settings)
+    video_id: str | None = None
+    try:
+        with TestClient(app) as client:
+            up_resp = client.post(
+                "/api/v1/videos",
+                headers=headers,
+                data={
+                    "product_family": "electronic_pcbs",
+                    "product_profile": "visa_pcb1",
+                    "camera_view": "top_down",
+                    "sample_fps": "5.0",
+                    "auto_start": "false",
+                },
+                files={"video": ("dual_pcb_conveyor.mp4", vid_bytes, "video/mp4")},
+            )
+            assert up_resp.status_code == 201, up_resp.text
+            video_id = up_resp.json()["data"]["video_id"]
+
+            start_resp = client.post(f"/api/v1/videos/{video_id}/start", headers=headers)
+            assert start_resp.status_code == 202, start_resp.text
+
+            detail_resp = client.get(f"/api/v1/videos/{video_id}", headers=headers)
+            assert detail_resp.status_code == 200, detail_resp.text
+            detail = detail_resp.json()["data"]
+            assert detail["status"] == "COMPLETED"
+            assert detail["summary"]["current_stage"] == "COMPLETED"
+            assert detail["summary"]["total_decoded_frames"] >= 20
+            assert detail["total_products_detected"] == 2
+
+            products = detail["products"]
+            assert len(products) == 2
+            p_norm, p_anom = products[0], products[1]
+            assert p_norm["tracking_label"] == "PRODUCT-0001"
+            assert p_anom["tracking_label"] == "PRODUCT-0002"
+            assert p_norm["heatmap_image_url"] is not None
+            assert p_anom["heatmap_image_url"] is not None
+            assert p_norm["anomaly_score"] < p_anom["anomaly_score"]
+            assert p_norm["scoring_breakdown"]["observation_count"] >= 2
+            assert p_anom["scoring_breakdown"]["observation_count"] >= 2
+            assert p_norm["scoring_breakdown"]["status_label"] == "Normal"
+            assert p_anom["scoring_breakdown"]["status_label"] == "Anomaly Detected"
+            assert p_norm["quality_score"] == 100.0
+            assert p_anom["quality_score"] < 100.0
+            assert p_norm["decision"] in ("PASS", "MANUAL_REVIEW")
+            assert p_anom["decision"] in ("FAIL", "MANUAL_REVIEW")
+
+            rep_resp = client.get(f"/api/v1/videos/{video_id}/report", headers=headers)
+            assert rep_resp.status_code == 200
+            rep_url = rep_resp.json()["data"]["download_url"]
+            assert rep_url
+            pdf_resp = client.get(rep_url)
+            assert pdf_resp.status_code == 200 and pdf_resp.content[:4] == b"%PDF"
+    finally:
+        with Session(get_engine()) as session:
+            if video_id is not None:
+                session.execute(
+                    delete(TrackedProduct).where(TrackedProduct.video_inspection_id == uuid.UUID(video_id))
+                )
+            session.execute(delete(VideoInspection).where(VideoInspection.factory_id == factory_id))
+            session.execute(delete(Report).where(Report.factory_id == factory_id))
+            session.execute(delete(Inspection).where(Inspection.factory_id == factory_id))
+            session.execute(delete(Product).where(Product.factory_id == factory_id))
+            session.execute(delete(User).where(User.factory_id == factory_id))
+            session.execute(delete(Factory).where(Factory.id == factory_id))
+            session.commit()

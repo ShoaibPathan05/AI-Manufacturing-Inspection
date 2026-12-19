@@ -6,6 +6,7 @@ import io
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -196,8 +197,8 @@ class PatchCoreMemoryBankRuntime:
                     f"PatchCore bank references WideResNet50-2 ONNX backbone '{rel_backbone}', "
                     "but the file was not found under ai_model_root."
                 )
-            self._wrn_extractor = WideResNetOnnxFeatureExtractor(
-                resolved_backbone,
+            self._wrn_extractor = get_cached_wrn_extractor(
+                str(resolved_backbone),
                 input_size=self._image_size,
                 expected_sha256=backbone_sha,
             )
@@ -245,6 +246,36 @@ class PatchCoreMemoryBankRuntime:
             duration_ms=elapsed_ms,
             is_anomalous=image_score >= anomaly_threshold,
         )
+
+
+@lru_cache(maxsize=2)
+def get_cached_wrn_extractor(
+    onnx_path: str,
+    *,
+    input_size: tuple[int, int] = (224, 224),
+    expected_sha256: str | None = None,
+):
+    """Cache WideResNet50-2 ONNX session to avoid reloading ~95MB weights per observation."""
+    from ai_model.patchcore.backbone_onnx import WideResNetOnnxFeatureExtractor
+
+    return WideResNetOnnxFeatureExtractor(
+        Path(onnx_path),
+        input_size=input_size,
+        expected_sha256=expected_sha256,
+    )
+
+
+@lru_cache(maxsize=8)
+def get_cached_patchcore_runtime(
+    artifact_path: str,
+    *,
+    ai_model_root: str | None = None,
+) -> PatchCoreMemoryBankRuntime:
+    """Cache loaded PatchCore memory-bank runtime by resolved artifact path."""
+    return PatchCoreMemoryBankRuntime(
+        Path(artifact_path),
+        ai_model_root=Path(ai_model_root) if ai_model_root else None,
+    )
 
 
 class AnomalibOnnxRuntime:

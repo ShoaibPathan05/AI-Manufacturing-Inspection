@@ -46,6 +46,7 @@ class RegisteredManifestSummaryOut(BaseModel):
     model_type: str
     artifact_format: str
     product_families: list[str]
+    product_profiles: list[str] = Field(default_factory=list)
     status: str
     dataset_version: str
     calibrated_thresholds: dict[str, float] = Field(default_factory=dict)
@@ -137,6 +138,7 @@ def list_models(
             model_type=m.model_type,
             artifact_format=m.artifact_format,
             product_families=m.product_families,
+            product_profiles=m.product_profiles,
             status=m.status,
             dataset_version=m.dataset_version,
             calibrated_thresholds=dict(m.calibrated_thresholds),

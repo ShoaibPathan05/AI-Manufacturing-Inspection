@@ -22,6 +22,7 @@ export const ENDPOINTS = {
   videoProductDetail: (videoId: string, trackingLabel: string) =>
     `/videos/${videoId}/products/${encodeURIComponent(trackingLabel)}`,
   videoReport: (videoId: string) => `/videos/${videoId}/report`,
+  models: '/models',
   modelsReadiness: '/models/readiness',
   analyticsDefects: '/analytics/defects',
   analyticsPredictiveQuality: '/analytics/predictive-quality',
