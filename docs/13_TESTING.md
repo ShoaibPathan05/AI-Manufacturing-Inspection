@@ -7,12 +7,13 @@
 
 ## 1. AI / ML Verification (`ai-model/tests/` — Developer 1: Shoaib Pathan)
 
-Category A (unit & synthetic pipeline verification) passed (**`15 passed, 0 failed, 0 skipped`**); Category B (real Colab GPU fine-tuned `YOLO26s` + `WideResNet50-2` PatchCore evaluation on held-out `VisA`/`BTAD`/`Plastic Shampoo Bottle`) awaits full dataset archive completion + Colab execution:
+Category A (unit & pipeline verification) passed (**`15 passed in 48.46s`, `0` failed, `0` skipped**). Real local CPU verification also ran (`ai-model/reports/real_inference_verification.json`): pretrained COCO `yolo26s.pt`/`yolo26s.onnx` (not a defect model), `WideResNet50-2` layer2+3 ONNX extractor, and `8` approved PatchCore banks. Category B defect-specific GPU-trained YOLO and live cross-module browser E2E remain **not verified**: no defect-specific YOLO checkpoint exists, custom fine-tuning was not performed, and Plastic Shampoo Bottle is Cloudflare-gated. Full evidence and honest boundaries: [TEST_REPORT.md](TEST_REPORT.md), [ML_MODEL_DOCUMENTATION.md](ML_MODEL_DOCUMENTATION.md), [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 - [x] Multi-product profiles (`6` families + extensibility), defect taxonomy (`taxonomy.py`), manifest SHA-256 verification, strict PatchCore product/view isolation, and version rollback pass cleanly.
 - [x] Dataset license/annotation/duplicate-leakage validators (`yolo_validator.py`, `patchcore_validator.py`) reject missing files, out-of-bounds boxes, `train/good` contamination, and SHA-256/dHash leakage.
 - [x] Preprocessing (`preprocessing.py`), ONNX Runtime `YOLO26s` `[1, 300, 6]` & `[4+nc, N]` decoder (`_decode_predictions` + `letterbox_rgb`), `mask_to_yolo_bboxes()` justification rules, approved `BTAD`/`VisA`/`Shampoo Bottle` split preparation & SHA-256/dHash leakage guards (`prepare_approved.py`), `WideResNet50-2` ONNX extractor contract (`backbone_onnx.py`), validation-calibration->test evaluator (`calibrate_and_evaluate_patchcore_bank`), Colab Free T4 notebook verification, 6-family `public_catalog.py` coverage honesty, `mAP@50` / `mAP@50-95` evaluator, calibration (`mm_per_px`), and feedback curation pass (`15 passed`).
-- [ ] Real trained YOLO (`best.pt` / `.onnx`) and real Anomalib PatchCore checkpoints evaluated on untouched industrial test splits (`ai-model/docs/MODEL_EVALUATION_REPORT.md`).
+- [x] `ai-model` unit/pipeline tests pass; real local CPU artifacts verified (`yolo26s` `.pt`/`.onnx` COCO-80 loaded/ran; WideResNet feature `[784,384]`; 8 approved PatchCore banks checksum-matched, real good/defect samples ran with valid PNG heatmaps). Evidence: `ai-model/reports/real_inference_verification.json`.
+- [ ] Defect-specific trained YOLO (`best.pt` / `.onnx`) evaluated on untouched industrial test splits; no defect checkpoint exists and custom fine-tuning was not performed.
 
 ---
 
@@ -32,6 +33,8 @@ Verified in `backend/tests/` against PostgreSQL 16 (`manufacturing_inspection_te
 ---
 
 ## 3. Frontend Testing (`tests/frontend-tests/` — Developer 2: Frontend Developer)
+
+> **Status note (2026-12-19)**: Frontend source and Vitest files are present under `frontend/` (`frontend/src/test/*.test.tsx`), but frontend tests, build, and live browser E2E were **not executed** in this verification. The boxes below remain unchecked until Dev 2 runs and records actual results.
 
 - [ ] Dashboard loads KPIs and recent inspections cleanly (including empty-state UI when DB has 0 records).
 - [ ] Image Upload accepts valid images, displays preview, and blocks invalid file types/oversized files with clear feedback.

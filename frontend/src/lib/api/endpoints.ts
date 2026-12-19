@@ -1,5 +1,8 @@
 export const ENDPOINTS = {
   health: '/health',
+  authLogin: '/auth/login',
+  authRegister: '/auth/register',
+  authMe: '/auth/me',
   dashboardOverview: '/dashboard/overview',
   products: '/products',
   productDetail: (productId: string) => `/products/${productId}`,
@@ -12,6 +15,14 @@ export const ENDPOINTS = {
   inspectionDetail: (inspectionId: string) => `/inspections/${inspectionId}`,
   inspectionReview: (inspectionId: string) => `/inspections/${inspectionId}/review`,
   inspectionRootCause: (inspectionId: string) => `/inspections/${inspectionId}/root-cause`,
+  videos: '/videos',
+  videoDetail: (videoId: string) => `/videos/${videoId}`,
+  videoStart: (videoId: string) => `/videos/${videoId}/start`,
+  videoProducts: (videoId: string) => `/videos/${videoId}/products`,
+  videoProductDetail: (videoId: string, trackingLabel: string) =>
+    `/videos/${videoId}/products/${encodeURIComponent(trackingLabel)}`,
+  videoReport: (videoId: string) => `/videos/${videoId}/report`,
+  modelsReadiness: '/models/readiness',
   analyticsDefects: '/analytics/defects',
   analyticsPredictiveQuality: '/analytics/predictive-quality',
   reports: '/reports',

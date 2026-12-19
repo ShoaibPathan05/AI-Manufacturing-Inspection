@@ -3,7 +3,7 @@
 > **Owner**: Developer 1 — Shoaib Pathan (Backend, Database & AI/ML Integration Lead)  
 > **Status**: `VERIFIED` against local PostgreSQL `16.16` (`manufacturing_inspection` dev; `manufacturing_inspection_test` isolated test DB).  
 > **Alembic Head**: `0006_video_inspection_tables` (linear migration chain `0001` -> `0006`; no migration deleted or rewritten).  
-> **Schema**: `32` application tables (plus `alembic_version`). All primary keys are UUID (`uuid.UUID`); all timestamps are timezone-aware UTC.  
+> **Schema**: `31` application tables plus `alembic_version` (`32` public-schema tables total). All primary keys are UUID (`uuid.UUID`); all timestamps are timezone-aware UTC.  
 > **Secrets**: Connection URLs are configured only in gitignored `backend/.env`. Never commit or print real credentials.
 
 ---
@@ -31,7 +31,7 @@ alembic heads     # 0006_video_inspection_tables (head)
 
 ---
 
-## 2. Complete Table Inventory (32 Tables + `alembic_version`)
+## 2. Complete Table Inventory (31 Application Tables + `alembic_version` = 32 Public Tables)
 
 ### 2.1 Identity, RBAC, Audit, Configuration (8)
 

@@ -2,8 +2,8 @@
 
 > **Owner of backend contract**: Developer 1 — Shoaib Pathan  
 > **Owner of `frontend/`**: Developer 2 — Frontend Developer  
-> **Backend status**: `IMPLEMENTED_AND_TESTED_LOCALLY` (FastAPI + PostgreSQL 16.16, `AUTH_MODE=demo` default, JWT mode available).  
-> **Frontend status**: `NOT_INITIALIZED` — `frontend/` currently contains only `README.md`. Live browser/frontend E2E has **not** been run. This guide is the integration handoff for Developer 2.
+> **Backend status**: `IMPLEMENTED_AND_TESTED_LOCALLY` (FastAPI + PostgreSQL 16.16, `AUTH_MODE=demo` default, JWT mode available; backend `76 passed, 1 warning in 123.56s`).  
+> **Frontend status**: Source is present under `frontend/` (React/Vite/TypeScript app, API integration code, Vitest test files). Live browser/frontend E2E, frontend build, and frontend test execution were **not** run in this verification. `frontend/README.md` still has a stale `NOT INITIALIZED` line. No `frontend/` source was changed by this verification. Developer 2 formal sign-off remains `PENDING_APPROVAL`.
 
 ---
 
@@ -18,7 +18,7 @@
 | Health probe | `GET /health` (no auth; returns service, DB connectivity, model readiness) |
 | CORS allowed origins (default) | `http://localhost:5173,http://127.0.0.1:5173` — set `CORS_ORIGINS` in `backend/.env` to add the frontend dev origin |
 | Storage mode | `STORAGE_BACKEND=local`; all returned media URLs are local signed API URLs |
-| Required env in frontend | e.g. `VITE_API_BASE_URL=http://127.0.0.1:8000` (frontend stack not yet chosen; adapt as needed) |
+| Required env in frontend | Env keys observed in frontend source include `VITE_API_BASE_URL` and `VITE_DEMO_AUTH` (see `frontend/src/vite-env.d.ts` and `frontend/src/app/AuthProvider.tsx`) |
 
 Start backend locally (PostgreSQL must be running):
 
@@ -143,11 +143,11 @@ Poll `GET /api/v1/inspections/{inspection_id}` until `status` is `completed` or 
 
 ## 7. Integration Status & Open Items (Dev 2)
 
-- [ ] Choose frontend stack and initialize `frontend/` (only README exists today).
-- [ ] Implement API client using `/api/v1`, envelopes, Bearer token interceptor, and error toast mapping.
-- [ ] Build Dashboard, Product Families, Upload/Camera, Inspection Results overlay, Review, Reports, Datasets/Models status, Video Inspection pages.
-- [ ] Run live browser E2E against local backend; record evidence in `docs/13_TESTING.md` / `docs/frontend/FRONTEND_PROGRESS.md`.
-- [ ] Verify `CORS_ORIGINS` matches chosen dev server origin.
-- [ ] Sign off `docs/shared/TEAM_APPROVAL_DEV2.md` after real E2E (no frontend sign-off exists yet).
+- [x] Frontend source exists under `frontend/` (`package.json`, `frontend/src/`, React/Vite/TS routes/features, API request helper, Vitest test files, existing `dist/`). Observed by inspection; not created or modified in this verification.
+- [ ] Run frontend test files, TypeScript/Vite build, and live browser E2E against the local backend; record only observed results in `docs/TEST_REPORT.md` / `docs/13_TESTING.md` / `docs/frontend/FRONTEND_PROGRESS.md`.
+- [ ] Verify CORS matches the actual dev server origin at runtime.
+- [ ] Verify signed media/report URLs load in the browser and overlay alignment on real rendered viewport.
+- [ ] Review and sign `docs/shared/TEAM_APPROVAL_DEV2.md` after actual verification (currently `PENDING_APPROVAL`).
+- [ ] Correct stale `frontend/README.md` initialization status (frontend owner).
 
-**Real vs mock disclosure**: Backend unit/integration/API tests were executed with FastAPI `TestClient` and a real local PostgreSQL test database. No browser-driven frontend test was executed because `frontend/` code does not exist yet.
+**Real vs mock disclosure**: Backend unit/integration/API tests were executed with FastAPI `TestClient` and local PostgreSQL `16.16`. No browser-driven frontend test, frontend build, or Vitest run was executed in this verification; no claim is made that frontend tests pass.

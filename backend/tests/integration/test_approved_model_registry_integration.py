@@ -199,3 +199,81 @@ def test_yolo26s_and_patchcore_approved_manifest_orchestration_with_fallback(tmp
     assert unavail.overall_status == "unavailable"
     assert unavail.known_result.inference_status == "unavailable"
     assert unavail.anomaly_result.inference_status == "unavailable"
+
+
+def test_real_approved_patchcore_artifact_inference_with_ready_context() -> None:
+    """Exercise the real approved VisA PCB1 PatchCore NPZ artifact on a real dataset image."""
+    repo_root = Path(__file__).resolve().parents[3]
+    ai_root = repo_root / "ai-model"
+    sample = ai_root / "datasets" / "patchcore" / "visa_pcb1__top_down" / "test" / "defect" / "050.JPG"
+    assert sample.is_file(), f"Real VisA sample image missing: {sample}"
+
+    settings = Settings(
+        _env_file=None,
+        APP_ENV="test",
+        DATABASE_URL="postgresql+psycopg2://u:p@localhost:5432/db",
+        SECRET_KEY="test-secret-key-at-least-32-chars",
+        AI_MODEL_ROOT=ai_root,
+        PATCHCORE_ARTIFACTS_DIR=ai_root / "patchcore_artifacts",
+    )
+    adapter = FileSystemPatchCoreAdapter(settings=settings)
+    image = preprocess_image_bytes(sample.read_bytes())
+
+    product_id = uuid.uuid4()
+    context = ProductInferenceContext(
+        product_id=product_id,
+        product_code="PCB-REAL-1",
+        category="electronic_pcbs",
+        inspection_criteria={
+            "product_family": "electronic_pcbs",
+            "product_profile": "visa_pcb1",
+            "camera_view": "top_down",
+        },
+    )
+
+    result = adapter.predict(
+        image,
+        product_id=product_id,
+        reference_profile_status=ReferenceProfileStatus.READY,
+        anomaly_threshold=0.5,
+        product_context=context,
+    )
+
+    assert result.inference_status == "success", result.warnings
+    assert result.model_name == "PatchCore"
+    assert result.model_version == "v1.0.0"
+    assert result.parameters["model_id"] == "patchcore-visa-pcb1-top-down"
+    assert result.parameters["artifact_checksum"] == (
+        "d58536ca8f3ab87ed68f86911365d4e4848cc32053b4c8f3e60dee9701deabd3"
+    )
+    assert abs(float(result.parameters["anomaly_threshold"]) - 0.415692) < 1e-9
+    assert len(result.anomalies) == 1
+    anomaly = result.anomalies[0]
+    assert anomaly.anomaly_score > 0.415692
+    assert abs(anomaly.anomaly_score - float(result.parameters["observed_image_anomaly_score"])) < 1e-12
+    assert anomaly.bbox is not None
+    assert anomaly.mask_pixel_count and anomaly.mask_pixel_count > 0
+    assert anomaly.heatmap_bytes is not None and anomaly.heatmap_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+    assert anomaly.defect_type == "Unknown anomaly"
+
+    # Wrong camera view must not fall back to a top-down memory bank.
+    wrong_view = ProductInferenceContext(
+        product_id=uuid.uuid4(),
+        product_code="PCB-REAL-1",
+        category="electronic_pcbs",
+        inspection_criteria={
+            "product_family": "electronic_pcbs",
+            "product_profile": "visa_pcb1",
+            "camera_view": "side_view",
+        },
+    )
+    unavailable_view = adapter.predict(
+        image,
+        product_id=wrong_view.product_id,
+        reference_profile_status=ReferenceProfileStatus.READY,
+        anomaly_threshold=0.5,
+        product_context=wrong_view,
+    )
+    assert unavailable_view.inference_status == "unavailable"
+    assert unavailable_view.anomalies == []
+    assert any("side_view" in w or "camera_view" in w for w in unavailable_view.warnings)

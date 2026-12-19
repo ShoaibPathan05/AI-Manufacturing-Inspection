@@ -365,6 +365,7 @@ export function QualityControlPage() {
     setIsDownloadingReport(true);
     try {
       const requested = await requestReportMutation.mutateAsync({
+        report_type: 'inspection',
         inspection_id: inspection.inspection_id,
       });
       const reportId = requested.data.report_id;
@@ -399,6 +400,7 @@ export function QualityControlPage() {
       setIsDownloadingReport(true);
       try {
         const requested = await requestReportMutation.mutateAsync({
+          report_type: reportMode === 'individual' && reportUnitId ? 'inspection' : 'summary',
           inspection_id: reportMode === 'individual' ? reportUnitId || undefined : undefined,
           product_id: reportProductId || undefined,
           date_from: reportDateBounds.startDate ?? undefined,

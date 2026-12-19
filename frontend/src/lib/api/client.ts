@@ -17,6 +17,25 @@ export function resolveApiOrigin(): string {
 export const API_ORIGIN = resolveApiOrigin();
 export const API_V1_BASE = `${API_ORIGIN}/api/v1`;
 
+/**
+ * Resolves a backend-returned relative media/report URL (e.g. `/api/v1/storage/...`)
+ * against `API_ORIGIN`, while leaving absolute `http(s):`, `data:`, and `blob:` URIs intact.
+ */
+export function resolveMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:')
+  ) {
+    return trimmed;
+  }
+  return `${API_ORIGIN}${trimmed.startsWith('/') ? trimmed : `/${trimmed}`}`;
+}
+
 const AUTH_TOKEN_STORAGE_KEY = 'optigrade_access_token';
 let unauthorizedListener: (() => void) | null = null;
 

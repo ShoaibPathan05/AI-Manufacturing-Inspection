@@ -1,7 +1,7 @@
 # Backend Integration Specification & Frontend API Reference
 
 > **Owner**: Developer 1 — Shoaib Pathan (Backend, Database & AI/ML Integration Lead; coordinated with Developer 2 — Frontend Developer)  
-> **Implementation Status**: `BACKEND IMPLEMENTED & POSTGRESQL/HTTP TESTED` (`64/64` pytest pass; OpenAPI exported at `backend/openapi.json`)  
+> **Implementation Status**: `BACKEND IMPLEMENTED & POSTGRESQL/HTTP TESTED` (`76 passed, 1 warning in 123.56s` on `manufacturing_inspection_test`; Alembic head `0006_video_inspection_tables`; `31` application tables + `alembic_version`; OpenAPI exported at `backend/openapi.json`, `53` paths / `167` schemas)  
 > **Frontend Approval Status**: `PENDING_APPROVAL` — Implemented from the `v1.1-PROPOSED (Rev 2)` + `v1.3-IMPL` baseline; **Developer 2 (Frontend Developer) formal contract sign-off in [../shared/TEAM_APPROVAL_DEV2.md](../shared/TEAM_APPROVAL_DEV2.md) is still pending (not fabricated)**.  
 > **Canonical Contract**: [../shared/API_CONTRACT.md](../shared/API_CONTRACT.md)
 
@@ -22,13 +22,13 @@ This document defines the exact API & integration interface between:
 - **Base API Prefix**: `http://localhost:8000/api/v1`
 - **Health Endpoint**: `GET http://localhost:8000/health`
 - **Interactive Docs**: `http://localhost:8000/docs` (Swagger UI), `http://localhost:8000/redoc`
-- **Machine-Readable OpenAPI Schema**: `http://localhost:8000/openapi.json` and static snapshot [../../backend/openapi.json](../../backend/openapi.json) (`21` paths, `91` component schemas)
+- **Machine-Readable OpenAPI Schema**: `http://localhost:8000/openapi.json` and static snapshot [../../backend/openapi.json](../../backend/openapi.json) (`53` paths, `167` component schemas, `298,665` bytes). Current endpoint reference: [../API_DOCUMENTATION.md](../API_DOCUMENTATION.md)
 - **CORS Default (`backend/.env.example`)**: `http://localhost:5173,http://127.0.0.1:5173`
 
 ### Authentication Mode (`OQ-01` — Implemented Demo Default + Extensible JWT)
 - **`AUTH_MODE=demo` (Default)**: No login screen or `Authorization` header is required during hackathon demo development. Every request resolves seeded `CurrentContext(factory_id=11111111-1111-4111-8111-111111111111, user_id=22222222-2222-4222-8222-222222222222, role="admin", is_demo=true)`.
-- **Demo Mode Limitation**: Do **NOT** represent `AUTH_MODE=demo` as production security. Frontend should display a clear `"Demo Mode"` badge; no `/api/v1/auth/*` endpoints exist.
-- **`AUTH_MODE=jwt` / `supabase_jwt`**: Requires `Authorization: Bearer <HS256_JWT>` containing claims `sub` (UUID user ID), `factory_id` (UUID), `role` (`admin|supervisor|operator|inspector`), and `exp`. Missing/invalid tokens return `401 UNAUTHORIZED`; insufficient role returns `403 FORBIDDEN`.
+- **Demo Mode Limitation**: Do **NOT** represent `AUTH_MODE=demo` as production security. Frontend should display a clear `"Demo Mode"` badge. Current implementation exposes `/api/v1/auth/me`, `/api/v1/auth/roles`, and `/api/v1/auth/token`; `POST /api/v1/auth/register`, `/api/v1/auth/login`, and `/api/v1/auth/logout` intentionally return `404` in demo mode.
+- **`AUTH_MODE=jwt` / `supabase_jwt`**: Local JWT mode verified: register/login/logout work; requires `Authorization: Bearer <HS256_JWT>` containing claims `sub` (UUID user ID), `factory_id` (UUID), `role` (`admin|supervisor|operator|inspector`), and `exp`. Missing/invalid/revoked tokens return `401 UNAUTHORIZED`; insufficient role returns `403 FORBIDDEN`. `supabase_jwt` claims resolution is code-only and unverified live.
 
 ### Response Envelopes & Error Format
 - **Success Envelope**:
@@ -213,14 +213,14 @@ Products may optionally declare `category` or `inspection_criteria` keys for mul
 - **`GET /api/v1/storage/{storage_key:path}?expires=...&signature=...`** (`200 OK` / `400` invalid key / `403` invalid or expired signature / `404` missing or local backend disabled): Streams stored PNG/JPEG/WebP/PDF bytes directly for `<img src>` and PDF links in local dev (`STORAGE_BACKEND=local`).
 
 ### 3.11 Public Dataset Coverage & Demo Fixtures (`PUBLIC_DATASETS_ONLY_DEMO`)
-- **`GET /api/v1/product-families`** (`200 OK`): Returns all 6 configured product families, `yolo_target_arch: "yolo26s"`, audited dataset licenses, live local image counts (`0` until downloaded), `coverage_status` (`DATASET_PENDING_APPROVAL`, `PROXY_ONLY`, etc.), and honest limitations.
-- **`GET /api/v1/demo/samples`** (`200 OK` / `422` invalid family) & **`GET /api/v1/demo/samples/{sample_id}/image`** (`200 OK` / `404`): Returns approved downloaded dataset images if present (`sample_origin="public_dataset_sample"`, `is_real_dataset=true`), or clearly labeled in-memory synthetic demonstration PNG fixtures for all 6 families (`sample_origin="synthetic_demo_fixture"`, `is_real_dataset=false`).
+- **`GET /api/v1/product-families`** (`200 OK`): Returns all 6 configured product families, audited dataset licenses, and current coverage/readiness. Current verified readiness: `electronic_pcbs=LIMITED` (4 approved VisA PCB PatchCore banks), `plastic_products=PROXY_ONLY` (4 approved BTAD/VisA-capsule proxy banks), remaining 4 families `INSUFFICIENT_REFERENCE_DATA`; no family `READY`.
+- **`GET /api/v1/demo/samples`** (`200 OK` / `422` invalid family) & **`GET /api/v1/demo/samples/{sample_id}/image`** (`200 OK` / `404`): Returns explicitly labeled in-memory synthetic demonstration PNG fixtures for all 6 families (`sample_origin="synthetic_demo_fixture"`, `is_real_dataset=false`). No synthetic fixture is reported as a real dataset image or real model result.
 
 ---
 
 ## 4. Backend ↔ AI/ML Module Integration (`ai-model/`)
 
-> **Strict Honesty Rule**: `backend/app/integrations/ai_model/` reuses the multi-product package in `ai-model/src/ai_model/` (`product_profiles.py`, `taxonomy.py`, `registry.py`, `yolo/onnx_runner.py`, `patchcore/memory_bank.py`), EXIF/RGB preprocessing, pixel vs calibrated `mm²` measurement (`affected_area_mm2=null` without calibration), and signed evidence output (`{inspection_id}/yolo_annotated.jpg` & `{inspection_id}/patchcore_anomaly_map.png` in `inspection-evidence`). Live industrial YOLO weights (`YOLO_MODEL_PATH` / approved manifests) and real PatchCore industrial memory banks are **NOT** present in the repository yet; unconfigured or incompatible product profiles strictly resolve to `"unavailable"` and `MANUAL_REVIEW` without fabricating scores or borrowing unrelated models.
+> **Strict Honesty Rule**: `backend/app/integrations/ai_model/` reuses the multi-product package in `ai-model/src/ai_model/` (`product_profiles.py`, `taxonomy.py`, `registry.py`, `yolo/onnx_runner.py`, `patchcore/{backbone_onnx,memory_bank}.py`), EXIF/RGB preprocessing, pixel vs calibrated `mm²` measurement (`affected_area_mm2=null` without calibration), and signed evidence output (`{inspection_id}/yolo_annotated.jpg` & `{inspection_id}/patchcore_anomaly_map.png` in `inspection-evidence`). Real local CPU artifacts are verified: pretrained COCO `yolo26s.pt`/`yolo26s.onnx` (general object detector, **not** a defect model), `WideResNet50-2` layer2+3 ONNX extractor, and **8 approved profile-isolated PatchCore memory banks** (`btad_01`–`03`, `visa_capsules`, `visa_pcb1`–`4`). No defect-specific YOLO checkpoint exists, and **no family is `READY`**; unconfigured/incompatible profiles still resolve to `"unavailable"` and `MANUAL_REVIEW` without borrowing unrelated models.
 
 ### Multi-Bucket Storage Mapping (`local` & `supabase`)
 - `inspection-images` -> `{factory_id}/{product_id}/{batch_id_or_unassigned}/{inspection_id}/original{ext}`
@@ -256,8 +256,21 @@ All endpoints below use the standard `{ "data": ..., "meta": { "request_id": "..
 
 | Component / External Boundary | Status | Notes |
 | :--- | :--- | :--- |
-| Backend REST API (`30` OpenAPI paths, `112` schemas), PostgreSQL `16.16`, Migrations (`0001`–`0003`), Local Storage, PDF Reports, Security, Tests (`67 passed, 0 failed, 0 skipped`) | **VERIFIED** | Verified locally against `manufacturing_inspection_test` (`0003_storage_bucket_metadata (head)`) + 12-step demo `run_public_demo_e2e.py` |
-| Local CPU ML Runtime (`YOLO26s` `.pt`/`.onnx`, `WideResNet50-2` ONNX backbone) | **VERIFIED** | `yolo26s.onnx` (36.5 MB, 80 COCO classes) & `wideresnet50_2_layer23.onnx` verified on CPU via `onnxruntime==1.22.1` (`test_real_onnx_yolo26s_and_wideresnet_cpu_inference`) |
-| Per-Family PatchCore Memory Banks & Approved Public Datasets (`VisA`, `BTAD`, `Plastic Shampoo Bottle`) | **IN PROGRESS / PARTIAL** | `btad.zip.download` & `VisA_20220922.tar.download` in progress externally; `plastic_shampoo_bottle.rar` Cloudflare-gated; per-family PatchCore profiles remain `INSUFFICIENT_REFERENCE_DATA` until raw archives finish |
-| Developer 2 (Frontend Developer) Sign-Off (`OQ-01`–`OQ-08`, `REF-01`, `STG-01`) | **`PENDING_APPROVAL`** | Backend implemented cleanly; await Dev 2 confirmation in `TEAM_APPROVAL_DEV2.md` |
+| Backend REST API (`53` OpenAPI paths, `167` schemas, `298,665` bytes), PostgreSQL `16.16`, Migrations (`0001`–`0006`), Local Storage, PDF Reports, Security, Tests (`76 passed, 1 warning`) | **VERIFIED** | Verified against `manufacturing_inspection_test` (`0006_video_inspection_tables (head)`; `31` application tables + `alembic_version`) + 12-step synthetic-fixture demo `run_public_demo_e2e.py` exit `0` |
+| Local CPU ML Runtime (`YOLO26s` `.pt`/`.onnx`, `WideResNet50-2` ONNX extractor, 8 approved PatchCore banks) | **VERIFIED_LOCAL_CPU** | Real CPU inference report verifies both YOLO files load/run (`0` detections; COCO-80, not a defect model), feature `[784,384]` float32, and all 8 PatchCore banks checksum-match/run with valid heatmaps |
+| Per-Family Readiness & Datasets (`VisA`, `BTAD`, `Plastic Shampoo Bottle`) | **MIXED / HONEST** | VisA (`CC BY 4.0`) and BTAD (`CC BY-SA 4.0`) archives/splits verified (`7,556` PatchCore images, `926` derived YOLO images); Plastic Shampoo Bottle `BLOCKED_CLOUDFLARE_GATED_DOWNLOAD`. Readiness: `electronic_pcbs=LIMITED`, `plastic_products=PROXY_ONLY`, other 4 `INSUFFICIENT_REFERENCE_DATA`; no family `READY`; `yolo_defect_ready=false` |
+| Developer 2 (Frontend Developer) Sign-Off (`OQ-01`–`OQ-08`, `REF-01`, `STG-01`) | **`PENDING_APPROVAL`** | Frontend source is present under `frontend/`, but live browser E2E/build/test execution was not run in this verification; formal approval not fabricated |
 | External Live Supabase Storage (`STORAGE_BACKEND=supabase`) | **DEFERRED** | Local filesystem storage (`STORAGE_BACKEND=local`) is active; see [FUTURE_SUPABASE_MIGRATION.md](../FUTURE_SUPABASE_MIGRATION.md) |
+
+---
+
+## 7. Current Auth and Governance API Additions
+
+The current generated OpenAPI (`53` paths, `167` schemas) includes these route groups in addition to the `/api/v1` domain routes above. Full endpoint reference: [API_DOCUMENTATION.md](../API_DOCUMENTATION.md).
+
+- Auth/RBAC: `GET /api/v1/auth/me`, `GET /api/v1/auth/roles`, `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/token`
+- Users/Admin: `GET /api/v1/admin/system-health`, `/api/v1/admin/users`, `/api/v1/admin/users/{user_id}/role`, `/api/v1/admin/audit-logs`, `/api/v1/admin/config`, `/api/v1/admin/models/availability`, `POST /api/v1/admin/registries/sync`
+- Models/Datasets: `GET /api/v1/models`, `/api/v1/models/health`, `/api/v1/models/readiness`, `/api/v1/models/versions`, `/api/v1/models/profiles/status`, `/api/v1/datasets`, `/api/v1/datasets/provenance`, `/api/v1/datasets/category-coverage`, `/api/v1/datasets/{dataset_key}`
+- Product families/reports: `GET /api/v1/product-families`, `/api/v1/product-families/{family_id}`, `/api/v1/product-families/{family_id}/readiness`, and `GET /api/v1/reports`
+
+**Real vs mock disclosure**: Backend verification uses real local PostgreSQL `16.16` and FastAPI `TestClient`; real CPU inference is recorded separately in `ai-model/reports/real_inference_verification.json`; the 12-step demo uses explicitly labeled synthetic fixtures and test doubles. No browser E2E or live Supabase check was executed.

@@ -23,16 +23,16 @@
 - [x] `TASK-013`: Implement deterministic Quality Score (`0–100`) & `PASS`/`FAIL`/`MANUAL_REVIEW` engine + `GET/PATCH /api/v1/settings/quality-rules` with rule versioning *(Verified 2026-12-18)*.
 - [x] `TASK-014`: Implement `GET /api/v1/dashboard/overview` for dashboard KPIs, recent inspections, defect distribution, batch trend, and line/camera summary *(Verified 2026-12-18)*.
 - [x] `TASK-015`: Implement `POST /api/v1/inspections/{inspection_id}/review` & `GET /reviews` preserving immutable AI results and writing `inspection_reviews` + `feedback_dataset_items` *(Verified 2026-12-18)*.
-- [x] `TASK-016`: Write MVP unit, integration, ML pipeline/adapter, approved `YOLO26s` + `WideResNet50-2` registry orchestration, multi-bucket, 12-step public-dataset demo (`GET /api/v1/product-families`, `GET /api/v1/demo/samples`), and security tests (`65/65` backend + `15/15` `ai-model` passed) and export `backend/openapi.json` (`21` paths, `91` schemas) *(Verified 2026-12-18)*.
+- [x] `TASK-016`: Write MVP unit, integration, ML pipeline/adapter, approved model registry orchestration, multi-bucket, 12-step public-dataset demo (`GET /api/v1/product-families`, `GET /api/v1/demo/samples`), governance/readiness, and security tests (`76 passed, 1 warning` backend + `15 passed` `ai-model`) and export `backend/openapi.json` (`53` paths, `167` schemas, `298,665` bytes) *(Verified 2026-12-19)*.
 
 ---
 
 ## 2. Required AI/ML & Full Integration Tasks
 
-- [x] `TASK-101`: Implement modular AI orchestrator (`app/integrations/ai_model/orchestrator.py`) supporting independent model availability, timeout isolation, and `model_runs` logging without fabricating outputs *(Verified 2026-12-18 with real `unavailable` mode + explicit test doubles; live `ai-model/` connection `BLOCKED`)*.
-- [ ] `TASK-102`: Integrate live YOLO known-defect detector (`app/integrations/ai_model/known_defects.py`) *(Adapter, normalization, and test-double E2E verified 2026-12-18; **BLOCKED externally** until real `ai-model/weights/best.pt` & `ultralytics` are provided and tested)*.
-- [ ] `TASK-103`: Integrate live Anomalib/PatchCore unknown-anomaly detector (`app/integrations/ai_model/anomaly.py`) + product memory-bank builder *(Adapter, `not_ready` check, heatmap storage, and test-double E2E verified 2026-12-18; **BLOCKED externally** until `ai-model/` PatchCore runner & artifacts exist)*.
-- [ ] `TASK-104`: Execute live integration test with Developer 2's Frontend (`frontend/`) and integrated `ai-model/` pipeline covering the full Definition of Done journey *(Backend E2E verified via FastAPI `TestClient` + PostgreSQL 16.16; **BLOCKED externally** on uninitialized `frontend/` & `ai-model/`)*.
+- [x] `TASK-101`: Implement modular AI orchestrator (`app/integrations/ai_model/orchestrator.py`) supporting independent model availability, timeout isolation, and `model_runs` logging without fabricating outputs *(Verified with real `unavailable` mode, registry bridge, and explicit test doubles; real CPU artifact runtime verified separately)*.
+- [ ] `TASK-102`: Integrate live YOLO known-defect detector (`app/integrations/ai_model/known_defects.py`) *(Adapter, normalization, and pretrained COCO `yolo26s.pt`/`.onnx` CPU runtime verified 2026-12-19 with `0` detections on a real sample; **BLOCKED** because no defect-specific `best.pt` exists and custom YOLO fine-tuning was not performed. COCO classes are never relabeled as defects)*.
+- [x] `TASK-103`: Integrate unknown-anomaly PatchCore path (`app/integrations/ai_model/anomaly.py`) + product memory-bank builder *(Verified 2026-12-19: 8 approved profile-isolated PatchCore banks checksum-matched and ran on CPU with real good/defect samples and valid heatmaps; no family is `READY` and several banks have weak test recall/FPR)*.
+- [ ] `TASK-104`: Execute live integration test with Developer 2's Frontend (`frontend/`) and integrated `ai-model/` pipeline covering the full Definition of Done journey *(Backend E2E verified via FastAPI `TestClient` + PostgreSQL 16.16; frontend source exists but live browser E2E/build/tests were not run in this verification; Dev 2 sign-off pending)*.
 
 ---
 

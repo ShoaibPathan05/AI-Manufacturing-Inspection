@@ -1,0 +1,28 @@
+# Linux Headless Production Backend + ONNX ML Dependencies (Python 3.11)
+fastapi==0.135.1
+uvicorn[standard]==0.41.0
+pydantic==2.11.7
+pydantic-settings==2.10.1
+python-multipart==0.0.36
+
+# Database & Migrations (PostgreSQL + SQLAlchemy 2.x + Alembic)
+SQLAlchemy==2.0.41
+alembic==1.19.1
+psycopg2-binary==2.9.12
+
+# Image Processing, Video, Analytics & PDF Reports
+Pillow==11.3.0
+opencv-python-headless==4.12.0.88
+numpy==2.2.6
+pandas==2.3.3
+scikit-learn==1.9.0
+scipy==1.17.1
+PyYAML==6.0.2
+onnxruntime==1.22.1
+ReportLab==4.4.4
+
+# Configuration, Security & HTTP Client
+python-dotenv==1.1.1
+PyJWT==2.13.0
+cryptography==50.0.0
+httpx==0.28.1

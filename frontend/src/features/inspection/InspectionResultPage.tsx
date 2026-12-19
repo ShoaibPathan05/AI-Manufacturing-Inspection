@@ -162,6 +162,7 @@ export function InspectionResultPage() {
     setIsDownloadingReport(true);
     try {
       const requested = await requestReportMutation.mutateAsync({
+        report_type: 'inspection',
         inspection_id: inspection.inspection_id,
       });
       const reportId = requested.data.report_id;

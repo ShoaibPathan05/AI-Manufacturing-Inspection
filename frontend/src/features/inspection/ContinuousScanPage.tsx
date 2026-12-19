@@ -5,6 +5,8 @@ import {
   ClipboardList,
   Clock,
   Cpu,
+  Download,
+  ExternalLink,
   Film,
   Info,
   Pause,
@@ -16,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { VideoDropzone } from '@/components/inspection';
 import { AppShell } from '@/components/layout';
 import {
@@ -28,12 +31,20 @@ import {
   ErrorState,
 } from '@/components/ui';
 import { useAppPath } from '@/hooks/useAppPath';
-import { useInspections, useProducts } from '@/hooks/useApiQueries';
+import {
+  QUERY_KEYS,
+  useInspections,
+  useModelReadiness,
+  useProducts,
+  useVideoDetail,
+  useVideos,
+} from '@/hooks/useApiQueries';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/useToast';
 import { useWorkspaceFallback } from '@/hooks/useWorkspaceData';
 import { computeReconciledTotals } from '@/lib/analytics/inspectionMetrics';
 import { useScopedEntrance } from '@/lib/animations/gsapMotion';
+import { videosApi } from '@/lib/api';
 import {
   runVideoInspectionPipeline,
   VideoInspectionController,
@@ -49,7 +60,13 @@ import {
   deleteWorkspaceVideoSession,
   upsertVideoInspectionSession,
 } from '@/lib/workspace/workspaceStore';
-import type { CategoryCheckItem, Inspection, VideoInspectionSession } from '@/types';
+import type {
+  CategoryCheckItem,
+  Inspection,
+  TrackedProductRecord,
+  VideoInspectionDetail,
+  VideoInspectionSession,
+} from '@/types';
 
 type VideoStage =
   | 'idle'
@@ -137,19 +154,43 @@ function buildFallbackChecks(inspection: Inspection | null): CategoryCheckItem[]
   ];
 }
 
+function inferProductFamily(category?: string | null): string {
+  const normalized = (category ?? '').toLowerCase();
+  if (/pcb|electronic|circuit|board/.test(normalized)) return 'electronic_pcbs';
+  if (/bottle|vial|pack|glass|ampoule|shampoo|container/.test(normalized)) return 'bottles_packaging';
+  if (/metal|steel|aluminum|machin/.test(normalized)) return 'metal_components';
+  if (/auto|engine|gear|brake|bearing/.test(normalized)) return 'automotive_parts';
+  if (/plastic|polymer|hdpe|mold/.test(normalized)) return 'plastic_products';
+  if (/textile|fabric|cloth|weave/.test(normalized)) return 'textile_fabric';
+  return 'electronic_pcbs';
+}
+
+const DEFAULT_FAMILIES = [
+  { family_id: 'electronic_pcbs', display_name: 'Electronic PCBs' },
+  { family_id: 'bottles_packaging', display_name: 'Bottles & Packaging' },
+  { family_id: 'metal_components', display_name: 'Metal Components' },
+  { family_id: 'automotive_parts', display_name: 'Automotive Parts' },
+  { family_id: 'plastic_products', display_name: 'Plastic Products' },
+  { family_id: 'textile_fabric', display_name: 'Textile & Fabric' },
+];
+
 export function ContinuousScanPage() {
   const appPath = useAppPath();
   const [searchParams] = useSearchParams();
   const { notify } = useToast();
   const { user, isDemoSession } = useAuth();
+  const queryClient = useQueryClient();
 
   const inspectionsQuery = useInspections({ page: 1, page_size: 200 });
   const productsQuery = useProducts({ page: 1, page_size: 50 });
+  const modelReadinessQuery = useModelReadiness();
+  const videosQuery = useVideos({ page: 1, page_size: 25 });
 
   const [workspaceVersion, setWorkspaceVersion] = useState(0);
   const isBackendOffline = inspectionsQuery.isError;
   const fallback = useWorkspaceFallback(isBackendOffline, workspaceVersion);
   const usingDemo = fallback.isDemo || isDemoSession;
+  const useBackendPipeline = !isBackendOffline && !usingDemo;
 
   const urlProductId = searchParams.get('productId') ?? '';
 
@@ -170,6 +211,61 @@ export function ContinuousScanPage() {
   const selectedProduct =
     products.find((p) => p.product_id === selectedProductId) ?? products[0] ?? null;
 
+  const familyOptions = useMemo(() => {
+    const serverFamilies = modelReadinessQuery.data?.data;
+    if (serverFamilies && serverFamilies.length > 0) return serverFamilies;
+    return DEFAULT_FAMILIES.map((f) => ({
+      ...f,
+      coverage_status: 'UNKNOWN',
+      yolo_readiness: 'UNKNOWN',
+      patchcore_readiness: 'UNKNOWN',
+      local_image_count: 0,
+      limitations: [],
+    }));
+  }, [modelReadinessQuery.data]);
+
+  const [selectedFamily, setSelectedFamily] = useState<string>('electronic_pcbs');
+  useEffect(() => {
+    if (selectedProduct?.category) {
+      setSelectedFamily(inferProductFamily(selectedProduct.category));
+    }
+  }, [selectedProduct?.category]);
+
+  const selectedFamilyMeta = useMemo(
+    () => familyOptions.find((f) => f.family_id === selectedFamily) ?? null,
+    [familyOptions, selectedFamily],
+  );
+
+  const [activeBackendVideoId, setActiveBackendVideoId] = useState<string | null>(null);
+  const activeBackendVideoQuery = useVideoDetail(
+    useBackendPipeline ? activeBackendVideoId : null,
+  );
+  const [backendVideoSnapshot, setBackendVideoSnapshot] = useState<VideoInspectionDetail | null>(null);
+  const [selectedTrackedLabel, setSelectedTrackedLabel] = useState<string | null>(null);
+  const [uploadPercent, setUploadPercent] = useState<number>(0);
+
+  const activeBackendVideo =
+    activeBackendVideoQuery.data?.data ?? backendVideoSnapshot;
+
+  const trackedProducts: TrackedProductRecord[] = useMemo(
+    () => activeBackendVideo?.products ?? [],
+    [activeBackendVideo],
+  );
+
+  const activeTrackedProduct = useMemo(() => {
+    if (trackedProducts.length === 0) return null;
+    if (selectedTrackedLabel) {
+      const found = trackedProducts.find((p) => p.tracking_label === selectedTrackedLabel);
+      if (found) return found;
+    }
+    return trackedProducts[0];
+  }, [trackedProducts, selectedTrackedLabel]);
+
+  const backendVideos = useMemo(
+    () => (useBackendPipeline ? (videosQuery.data?.data ?? []) : []),
+    [useBackendPipeline, videosQuery.data],
+  );
+
   const workspaceInspections = useMemo(() => {
     void workspaceVersion;
     if (!isBackendOffline && inspectionsQuery.data?.data) return inspectionsQuery.data.data;
@@ -186,6 +282,7 @@ export function ContinuousScanPage() {
   // Video player & extraction state
   const videoRef = useRef<HTMLVideoElement>(null);
   const controllerRef = useRef<VideoInspectionController | null>(null);
+  const backendPollAbortRef = useRef<AbortController | null>(null);
   const pageScopeRef = useRef<HTMLDivElement>(null);
 
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -235,12 +332,14 @@ export function ContinuousScanPage() {
   useEffect(() => {
     return () => {
       controllerRef.current?.cancel();
+      backendPollAbortRef.current?.abort();
       revokeCurrentVideoUrl(videoObjectUrl);
     };
   }, [videoObjectUrl, revokeCurrentVideoUrl]);
 
   const handleSelectVideoFile = (file: File) => {
     controllerRef.current?.cancel();
+    backendPollAbortRef.current?.abort();
     revokeCurrentVideoUrl(videoObjectUrl);
 
     const nextUrl =
@@ -249,6 +348,10 @@ export function ContinuousScanPage() {
     setVideoObjectUrl(nextUrl);
     setVideoMeta(null);
     setVideoError(null);
+    setUploadPercent(0);
+    setActiveBackendVideoId(null);
+    setBackendVideoSnapshot(null);
+    setSelectedTrackedLabel(null);
     setVideoStage('ready');
     setProgressState({
       percent: 0,
@@ -262,11 +365,13 @@ export function ContinuousScanPage() {
 
   const handleResetUploader = () => {
     controllerRef.current?.cancel();
+    backendPollAbortRef.current?.abort();
     revokeCurrentVideoUrl(videoObjectUrl);
     setVideoFile(null);
     setVideoObjectUrl(null);
     setVideoMeta(null);
     setVideoError(null);
+    setUploadPercent(0);
     setVideoStage('idle');
     setProgressState({
       percent: 0,
@@ -278,9 +383,137 @@ export function ContinuousScanPage() {
     });
   };
 
+  const handleOpenBackendVideoReport = async (videoId: string) => {
+    try {
+      const reportRes = await videosApi.getReport(videoId);
+      if (reportRes.data.download_url) {
+        window.open(reportRes.data.download_url, '_blank', 'noopener,noreferrer');
+        notify({ variant: 'success', title: 'Video PDF Report Ready' });
+      } else {
+        notify({
+          variant: 'info',
+          title: 'Report pending',
+          description: `Video report status: ${reportRes.data.status}.`,
+        });
+      }
+    } catch (err) {
+      notify({
+        variant: 'error',
+        title: 'Unable to fetch video report',
+        description: err instanceof Error ? err.message : 'Report request failed.',
+      });
+    }
+  };
+
   const handleStartVideoInspection = async () => {
+    if (!videoFile) {
+      setVideoError('Select a valid MP4, AVI, MOV, or WebM conveyor video before starting inspection.');
+      return;
+    }
+
+    const isBackendSupportedExt = /\.(mp4|avi|mov)$/i.test(videoFile.name);
+    if (useBackendPipeline && isBackendSupportedExt) {
+      backendPollAbortRef.current?.abort();
+      const abortCtrl = new AbortController();
+      backendPollAbortRef.current = abortCtrl;
+
+      setVideoError(null);
+      setUploadPercent(0);
+      setVideoStage('processing');
+      setSelectedTrackedLabel(null);
+      setBackendVideoSnapshot(null);
+
+      try {
+        const uploaded = await videosApi.upload(
+          {
+            video: videoFile,
+            product_family: selectedFamily,
+            product_id: selectedProduct?.product_id,
+            auto_start: false,
+          },
+          {
+            onUploadProgress: (pct) => setUploadPercent(pct),
+            signal: abortCtrl.signal,
+          },
+        );
+        const videoId = uploaded.data.video_id;
+        setActiveBackendVideoId(videoId);
+        setUploadPercent(100);
+
+        await videosApi.start(videoId);
+
+        let latestDetail: VideoInspectionDetail | null = null;
+        for (let attempt = 0; attempt < 240; attempt += 1) {
+          if (abortCtrl.signal.aborted) {
+            setVideoStage('cancelled');
+            return;
+          }
+          const detailRes = await videosApi.getById(videoId, abortCtrl.signal);
+          latestDetail = detailRes.data;
+          setBackendVideoSnapshot(latestDetail);
+
+          const durationSec = latestDetail.duration_seconds ?? videoMeta?.durationSec ?? 0;
+          const pct = Math.min(100, Math.max(0, Math.round(latestDetail.progress_percent ?? 0)));
+          setProgressState({
+            percent: pct,
+            currentTimeSec: durationSec * (pct / 100),
+            durationSec,
+            framesProcessed: latestDetail.frames_inspected ?? 0,
+            uniqueProductsDetected: latestDetail.total_products_detected ?? 0,
+            activeTracks: [],
+          });
+
+          if (latestDetail.products.length > 0 && !selectedTrackedLabel) {
+            setSelectedTrackedLabel(latestDetail.products[0].tracking_label);
+          }
+
+          if (
+            latestDetail.status === 'COMPLETED' ||
+            latestDetail.status === 'PARTIALLY_COMPLETED' ||
+            latestDetail.status === 'FAILED'
+          ) {
+            break;
+          }
+
+          await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        }
+
+        void queryClient.invalidateQueries({ queryKey: ['videos'] });
+        void queryClient.invalidateQueries({ queryKey: ['inspections'] });
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboardOverview });
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.videoDetail(videoId) });
+
+        if (!latestDetail) {
+          throw new Error('Video inspection status could not be retrieved.');
+        }
+
+        if (latestDetail.status === 'FAILED') {
+          const errMsg = latestDetail.error_message ?? 'Video processing failed on backend.';
+          setVideoError(errMsg);
+          setVideoStage('error');
+          return;
+        }
+
+        setVideoStage('completed');
+        notify({
+          variant: latestDetail.status === 'PARTIALLY_COMPLETED' ? 'info' : 'success',
+          title: `Video inspection ${latestDetail.status === 'PARTIALLY_COMPLETED' ? 'partially completed' : 'completed'}`,
+          description: `${latestDetail.total_products_detected} tracked · ${latestDetail.passed_count} PASS · ${latestDetail.failed_count} FAIL · ${latestDetail.manual_review_count} MANUAL REVIEW`,
+        });
+      } catch (err) {
+        if (abortCtrl.signal.aborted) {
+          setVideoStage('cancelled');
+          return;
+        }
+        const msg = err instanceof Error ? err.message : 'Backend video upload or processing failed.';
+        setVideoError(msg);
+        setVideoStage('error');
+      }
+      return;
+    }
+
     const videoEl = videoRef.current;
-    if (!videoFile || !videoEl) {
+    if (!videoEl) {
       setVideoError('Select a valid MP4, MOV, or WebM conveyor video before starting inspection.');
       return;
     }
@@ -423,6 +656,7 @@ export function ContinuousScanPage() {
 
   const handleCancelProcessing = () => {
     controllerRef.current?.cancel();
+    backendPollAbortRef.current?.abort();
     setVideoStage('cancelled');
     notify({ variant: 'info', title: 'Video inspection cancelled' });
   };
@@ -526,20 +760,55 @@ export function ContinuousScanPage() {
                   Conveyor Video Inspection Station
                 </h2>
                 <span className="rounded-pill border border-primary/20 bg-secondary-container px-2.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
-                  {usingDemo ? 'DEMO WORKSPACE' : 'LOCAL BROWSER WORKSPACE'}
+                  {useBackendPipeline
+                    ? 'FASTAPI + POSTGRES + ML ACTIVE'
+                    : usingDemo
+                      ? 'DEMO WORKSPACE'
+                      : 'LOCAL BROWSER WORKSPACE'}
                 </span>
+                {selectedFamilyMeta ? (
+                  <span
+                    className={`rounded-pill border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                      selectedFamilyMeta.patchcore_readiness === 'READY'
+                        ? 'border-primary/25 bg-secondary-container text-primary'
+                        : 'border-warning/30 bg-warning-container text-warning'
+                    }`}
+                  >
+                    {selectedFamilyMeta.display_name}: PatchCore {selectedFamilyMeta.patchcore_readiness}
+                  </span>
+                ) : null}
               </div>
               <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-secondary">
                 <Info className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
                 <span>
-                  Extracted images and sessions persist locally in IndexedDB/browser storage (not
-                  shared across separate devices without backend sync).
+                  {useBackendPipeline
+                    ? 'Uploads MP4, AVI, and MOV conveyor videos to FastAPI for OpenCV tracking, YOLO26s + PatchCore inference, PostgreSQL persistence, and PDF report generation.'
+                    : 'Extracted images and sessions persist locally in IndexedDB/browser storage while offline or in Demo Mode.'}
                 </span>
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div>
+              <label htmlFor="video-family-select" className="sr-only">
+                Manufacturing Product Family
+              </label>
+              <select
+                id="video-family-select"
+                value={selectedFamily}
+                onChange={(e) => setSelectedFamily(e.target.value)}
+                disabled={videoStage === 'processing'}
+                className="h-9 rounded-xl border border-outline/25 bg-surface px-2.5 text-xs font-semibold text-inverse-surface focus:border-primary focus:outline-none"
+              >
+                {familyOptions.map((fam) => (
+                  <option key={fam.family_id} value={fam.family_id}>
+                    Family: {fam.display_name} ({fam.patchcore_readiness})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {products.length > 0 ? (
               <div>
                 <label htmlFor="video-profile-select" className="sr-only">
@@ -582,6 +851,20 @@ export function ContinuousScanPage() {
           </div>
         </Card>
 
+        {useBackendPipeline &&
+        selectedFamilyMeta &&
+        selectedFamilyMeta.patchcore_readiness !== 'READY' ? (
+          <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-container/60 px-4 py-2.5 text-xs text-warning">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              <strong>Model Readiness Notice ({selectedFamilyMeta.display_name}):</strong>{' '}
+              PatchCore is currently <code>{selectedFamilyMeta.patchcore_readiness}</code>.{' '}
+              {selectedFamilyMeta.limitations[0] ??
+                'Products inspected without calibrated PatchCore reference banks default to MANUAL_REVIEW rather than fabricating scores.'}
+            </span>
+          </div>
+        ) : null}
+
         {/* MAIN 2-COLUMN WORKSPACE */}
         <div className="grid gap-5 xl:grid-cols-12">
           {/* LEFT SECTION: VIDEO PROCESSING & PRODUCT EXTRACTION (7 cols) */}
@@ -595,7 +878,7 @@ export function ContinuousScanPage() {
                   </h3>
                 </div>
                 <span className="rounded-pill border border-outline-subtle bg-surface px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-secondary">
-                  Status: {videoStage}
+                  Status: {activeBackendVideo?.status ?? videoStage}
                 </span>
               </div>
 
@@ -651,6 +934,9 @@ export function ContinuousScanPage() {
                         });
                       }}
                       onError={() => {
+                        if (useBackendPipeline && videoFile && /\.(avi|mov)$/i.test(videoFile.name)) {
+                          return;
+                        }
                         setVideoError(
                           'Unable to decode this video codec in your browser. Try standard H.264 MP4 or WebM.',
                         );
@@ -682,13 +968,13 @@ export function ContinuousScanPage() {
                     ))}
                   </div>
 
-                  {/* Extraction Progress Bar */}
+                  {/* Extraction & Upload Progress Bar */}
                   <div className="rounded-xl border border-outline-subtle bg-surface p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-inverse-surface">
-                        Frame #{progressState.framesProcessed} (
-                        {formatDuration(progressState.currentTimeSec)} /{' '}
-                        {formatDuration(progressState.durationSec)})
+                        {useBackendPipeline && videoStage === 'processing' && uploadPercent < 100
+                          ? `Uploading video (${uploadPercent}%)...`
+                          : `Frame #${progressState.framesProcessed} (${formatDuration(progressState.currentTimeSec)} / ${formatDuration(progressState.durationSec)})`}
                       </span>
                       <span className="font-mono font-bold text-primary">
                         {progressState.percent}% · {progressState.uniqueProductsDetected} Unique
@@ -698,7 +984,13 @@ export function ContinuousScanPage() {
                     <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-container">
                       <div
                         className="h-full bg-primary transition-all duration-150"
-                        style={{ width: `${progressState.percent}%` }}
+                        style={{
+                          width: `${
+                            useBackendPipeline && videoStage === 'processing' && uploadPercent < 100
+                              ? uploadPercent
+                              : progressState.percent
+                          }%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -720,21 +1012,36 @@ export function ContinuousScanPage() {
                     </Button>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {activeBackendVideo &&
+                      (activeBackendVideo.status === 'COMPLETED' ||
+                        activeBackendVideo.status === 'PARTIALLY_COMPLETED') ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void handleOpenBackendVideoReport(activeBackendVideo.video_id)}
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Download Video PDF Report</span>
+                        </Button>
+                      ) : null}
+
                       {videoStage === 'processing' || videoStage === 'paused' ? (
                         <>
-                          <Button variant="secondary" size="sm" onClick={handlePauseOrResume}>
-                            {videoStage === 'paused' ? (
-                              <>
-                                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Resume</span>
-                              </>
-                            ) : (
-                              <>
-                                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Pause</span>
-                              </>
-                            )}
-                          </Button>
+                          {!useBackendPipeline ? (
+                            <Button variant="secondary" size="sm" onClick={handlePauseOrResume}>
+                              {videoStage === 'paused' ? (
+                                <>
+                                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Resume</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Pause</span>
+                                </>
+                              )}
+                            </Button>
+                          ) : null}
                           <Button variant="ghost" size="sm" onClick={handleCancelProcessing}>
                             <Square className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Cancel</span>
@@ -915,6 +1222,205 @@ export function ContinuousScanPage() {
           </aside>
         </div>
 
+        {/* BACKEND TRACKED PRODUCTS & EXPLAINABLE ML RESULTS */}
+        {useBackendPipeline && activeBackendVideo ? (
+          <Card className="gsap-scan-card p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-outline-subtle pb-3">
+              <div>
+                <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-primary">
+                  Tracked Conveyor Products — {activeBackendVideo.original_filename} (
+                  {trackedProducts.length})
+                </h3>
+                <p className="mt-0.5 text-xs text-secondary">
+                  Status: <strong>{activeBackendVideo.status}</strong> ·{' '}
+                  {activeBackendVideo.frames_inspected} frames inspected ·{' '}
+                  {activeBackendVideo.passed_count} PASS / {activeBackendVideo.failed_count} FAIL /{' '}
+                  {activeBackendVideo.manual_review_count} MANUAL REVIEW
+                </p>
+              </div>
+              {activeBackendVideo.report_download_url ? (
+                <a
+                  href={activeBackendVideo.report_download_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-secondary-container px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Open Video PDF Report</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              ) : null}
+            </div>
+
+            {trackedProducts.length === 0 ? (
+              <p className="text-xs text-secondary">
+                {activeBackendVideo.status === 'PROCESSING' ||
+                activeBackendVideo.status === 'QUEUED' ||
+                activeBackendVideo.status === 'UPLOADED'
+                  ? 'Extracting frames and tracking unique conveyor products on the backend...'
+                  : 'No distinct products tracked in this video.'}
+              </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex gap-3.5 overflow-x-auto pb-2">
+                  {trackedProducts.map((tp) => {
+                    const isSelected = activeTrackedProduct?.tracking_label === tp.tracking_label;
+                    const thumbUrl = tp.annotated_image_url ?? tp.crop_image_url;
+                    return (
+                      <button
+                        key={tp.id}
+                        type="button"
+                        onClick={() => setSelectedTrackedLabel(tp.tracking_label)}
+                        className={`flex w-60 shrink-0 flex-col overflow-hidden rounded-2xl border bg-surface text-left transition-all hover:border-primary/45 ${
+                          isSelected ? 'border-primary ring-2 ring-primary/15' : 'border-outline-subtle'
+                        }`}
+                      >
+                        <div className="relative flex h-32 w-full items-center justify-center bg-[#E7E5DE] p-1">
+                          {thumbUrl ? (
+                            <img
+                              src={thumbUrl}
+                              alt={tp.tracking_label}
+                              className="max-h-full max-w-full rounded object-contain"
+                            />
+                          ) : (
+                            <Film className="h-6 w-6 text-outline" aria-hidden="true" />
+                          )}
+                          <div className="absolute right-2 top-2">
+                            <DecisionBadge decision={tp.decision} />
+                          </div>
+                        </div>
+                        <div className="p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-bold text-inverse-surface">
+                              {tp.tracking_label}
+                            </span>
+                            <span className="font-mono text-xs font-bold text-primary">
+                              {tp.quality_score !== null ? `${tp.quality_score}/100` : 'N/A'}
+                            </span>
+                          </div>
+                          <p className="mt-1 truncate text-[11px] text-secondary">
+                            Best frame #{tp.best_frame_index} ({tp.best_timestamp_sec.toFixed(2)}s)
+                            {tp.anomaly_score !== null
+                              ? ` · Anomaly ${tp.anomaly_score.toFixed(3)}`
+                              : ''}
+                          </p>
+                          <p className="mt-1 line-clamp-2 text-[11px] text-secondary">
+                            {tp.explanation}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeTrackedProduct ? (
+                  <div className="grid gap-4 rounded-2xl border border-outline-subtle bg-surface p-4 lg:grid-cols-12">
+                    <div className="grid gap-3 sm:grid-cols-3 lg:col-span-7">
+                      <div>
+                        <p className="mb-1 font-mono text-[10px] font-semibold uppercase text-secondary">
+                          Best Product Crop
+                        </p>
+                        <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl border border-outline-subtle bg-[#E7E5DE]">
+                          {activeTrackedProduct.crop_image_url ? (
+                            <img
+                              src={activeTrackedProduct.crop_image_url}
+                              alt={`${activeTrackedProduct.tracking_label} crop`}
+                              className="max-h-full max-w-full object-contain"
+                            />
+                          ) : (
+                            <span className="text-[11px] text-secondary">No crop stored</span>
+                          )}
+                        </div>
+                      </div>
+                      <div>
+                        <p className="mb-1 font-mono text-[10px] font-semibold uppercase text-secondary">
+                          Annotated Detection
+                        </p>
+                        <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl border border-outline-subtle bg-[#E7E5DE]">
+                          {activeTrackedProduct.annotated_image_url ? (
+                            <img
+                              src={activeTrackedProduct.annotated_image_url}
+                              alt={`${activeTrackedProduct.tracking_label} annotated`}
+                              className="max-h-full max-w-full object-contain"
+                            />
+                          ) : (
+                            <span className="text-[11px] text-secondary">No annotation</span>
+                          )}
+                        </div>
+                      </div>
+                      <div>
+                        <p className="mb-1 font-mono text-[10px] font-semibold uppercase text-secondary">
+                          PatchCore Heatmap
+                        </p>
+                        <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl border border-outline-subtle bg-[#E7E5DE]">
+                          {activeTrackedProduct.heatmap_image_url ? (
+                            <img
+                              src={activeTrackedProduct.heatmap_image_url}
+                              alt={`${activeTrackedProduct.tracking_label} heatmap`}
+                              className="max-h-full max-w-full object-contain"
+                            />
+                          ) : (
+                            <span className="px-2 text-center text-[11px] text-secondary">
+                              Heatmap unavailable for this family/profile
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5 text-xs lg:col-span-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-sm font-bold text-inverse-surface">
+                          {activeTrackedProduct.tracking_label} · {activeTrackedProduct.product_family}
+                        </span>
+                        <DecisionBadge decision={activeTrackedProduct.decision} />
+                      </div>
+                      <p className="text-xs leading-relaxed text-secondary">
+                        {activeTrackedProduct.explanation}
+                      </p>
+                      <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                        <div className="rounded-lg border border-outline-subtle bg-surface-card p-2">
+                          <span className="block text-[10px] text-secondary">Quality Score</span>
+                          <strong className="text-inverse-surface">
+                            {activeTrackedProduct.quality_score !== null
+                              ? `${activeTrackedProduct.quality_score}/100`
+                              : 'N/A'}
+                          </strong>
+                        </div>
+                        <div className="rounded-lg border border-outline-subtle bg-surface-card p-2">
+                          <span className="block text-[10px] text-secondary">Anomaly Score</span>
+                          <strong className="text-inverse-surface">
+                            {activeTrackedProduct.anomaly_score !== null
+                              ? activeTrackedProduct.anomaly_score.toFixed(4)
+                              : 'Unavailable'}
+                          </strong>
+                        </div>
+                        <div className="rounded-lg border border-outline-subtle bg-surface-card p-2">
+                          <span className="block text-[10px] text-secondary">YOLO Conf.</span>
+                          <strong className="text-inverse-surface">
+                            {activeTrackedProduct.detection_confidence !== null
+                              ? `${Math.round(activeTrackedProduct.detection_confidence * 100)}%`
+                              : '—'}
+                          </strong>
+                        </div>
+                      </div>
+                      {activeTrackedProduct.inspection_id ? (
+                        <Link
+                          to={appPath(`/inspections/${activeTrackedProduct.inspection_id}`)}
+                          className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                        >
+                          <span>Open Linked Inspection Record</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </Link>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </Card>
+        ) : null}
+
         {/* SECTION 4: HORIZONTALLY SCROLLABLE RECENTLY INSPECTED PRODUCTS STRIP */}
         <Card className="gsap-scan-card p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-outline-subtle pb-3">
@@ -1011,6 +1517,92 @@ export function ContinuousScanPage() {
             </div>
           )}
         </Card>
+
+        {/* BACKEND VIDEO INSPECTION JOBS (WHEN BACKEND IS ONLINE) */}
+        {useBackendPipeline && backendVideos.length > 0 ? (
+          <Card className="gsap-scan-card p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-outline-subtle pb-3">
+              <div>
+                <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-primary">
+                  Backend Video Inspection Jobs ({backendVideos.length})
+                </h3>
+                <p className="mt-0.5 text-xs text-secondary">
+                  Persisted conveyor video jobs processed in PostgreSQL via FastAPI + OpenCV +
+                  YOLO26s + PatchCore. Click Inspect to load tracked products or download PDF reports.
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-outline-subtle">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-outline-subtle bg-surface-container/60 text-secondary">
+                    <th className="px-3.5 py-2.5 font-medium">Video File</th>
+                    <th className="px-3.5 py-2.5 font-medium">Family / Resolution</th>
+                    <th className="px-3.5 py-2.5 font-medium">Tracked Products</th>
+                    <th className="px-3.5 py-2.5 font-medium">PASS / FAIL / REVIEW</th>
+                    <th className="px-3.5 py-2.5 font-medium">Status</th>
+                    <th className="px-3.5 py-2.5 font-medium">Created</th>
+                    <th className="px-3.5 py-2.5 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-subtle">
+                  {backendVideos.map((vid) => (
+                    <tr key={vid.video_id} className="hover:bg-surface-container/35">
+                      <td className="px-3.5 py-2.5 font-semibold text-inverse-surface">
+                        {vid.original_filename}
+                      </td>
+                      <td className="px-3.5 py-2.5 font-mono text-secondary">
+                        {vid.product_family} ·{' '}
+                        {vid.width && vid.height ? `${vid.width}×${vid.height}` : '—'}
+                      </td>
+                      <td className="px-3.5 py-2.5 font-mono font-bold text-primary">
+                        {vid.total_products_detected}
+                      </td>
+                      <td className="px-3.5 py-2.5 font-mono text-secondary">
+                        <span className="text-primary">{vid.passed_count}</span> /{' '}
+                        <span className="text-error">{vid.failed_count}</span> /{' '}
+                        <span className="text-warning">{vid.manual_review_count}</span>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <span className="inline-flex items-center gap-1 rounded-pill border border-outline-subtle bg-surface px-2.5 py-0.5 font-mono text-[10px] font-semibold text-inverse-surface">
+                          {vid.status} ({Math.round(vid.progress_percent)}%)
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-2.5 font-mono text-[11px] text-secondary">
+                        {formatLocalTimestamp(vid.created_at)}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setActiveBackendVideoId(vid.video_id);
+                              setSelectedTrackedLabel(null);
+                            }}
+                          >
+                            <span>Inspect</span>
+                          </Button>
+                          {vid.report_download_url ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void handleOpenBackendVideoReport(vid.video_id)}
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>PDF</span>
+                            </Button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        ) : null}
 
         {/* SECTION 7: VIDEO INSPECTION SESSION HISTORY & DATA MANAGEMENT */}
         <Card className="gsap-scan-card p-5">

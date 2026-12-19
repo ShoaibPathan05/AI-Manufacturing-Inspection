@@ -222,9 +222,16 @@ All notable changes to the **AI-Based Intelligent Manufacturing Defect Detection
 - **Backend API Completion (`30` OpenAPI paths, `112` schemas)**:
   - Added `backend/app/api/v1/endpoints/auth.py` (`GET /api/v1/auth/me`, `POST /api/v1/auth/token`), `models.py` (`GET /api/v1/models`, `GET /api/v1/models/readiness`), `datasets.py` (`GET /api/v1/datasets`), `admin.py` (`GET /api/v1/admin/system-health`, `GET /api/v1/admin/users`, `PATCH /api/v1/admin/users/{user_id}/role`), `GET /api/v1/product-families/{family_id}`, and `GET /api/v1/reports`.
   - Regenerated `backend/openapi.json` and updated `docs/backend/API_INTEGRATION.md`, `docs/FUTURE_SUPABASE_MIGRATION.md`, and `PROJECT_STATUS.md`.
-- **Verification**:
-  - `backend` pytest against `manufacturing_inspection_test`: **`67 passed, 0 failed, 0 skipped`**.
-  - `ai-model` pytest: **`15 passed, 0 failed, 0 skipped`**.
-  - `python -m compileall -q backend/app ai-model/src`: exit code `0`.
-  - 12-step local demo (`backend/scripts/run_public_demo_e2e.py`): exit code `0`.
-  - `frontend/` directory verified untouched (`git status --short frontend/` empty).
+## [1.5.0] — 2026-12-19
+
+### Verified — Approved PatchCore Banks, Real CPU Inference, Dataset Inventory, Local Demo & Complete Docs
+- **Responsible**: Developer 1 — Shoaib Pathan (Backend, Database & AI/ML Integration Lead)
+- **Approved PatchCore Banks**: Built, calibrated on validation only, and approved 8 profile-isolated `WideResNet50-2` layer2+3 PatchCore memory banks (`patchcore-btad-01/02/03-top-down`, `patchcore-visa-capsules-top-down`, `patchcore-visa-pcb1/2/3/4-top-down`) with `max_train_images=60` and `coreset_samples=512`; manifest statuses `approved`, artifact SHA-256 verified.
+- **Real CPU Inference**: `ai-model/reports/real_inference_verification.json` (`real_data_only=true`, `device=cpu`) records `yolo26s.pt`/`yolo26s.onnx` load and run (`0` detections on real VisA sample; COCO-80 general detector only), `WideResNet50-2` `[784,384]` float32 embedding extraction, and all 8 PatchCore banks running on real good/defect samples with valid PNG heatmaps. Single-sample observations remain separate from untouched-test manifest metrics.
+- **Datasets & Provenance**: Verified VisA archive (`1,929,840,640` bytes, SHA-256 `2eb8690c...`) and BTAD archive (`1,229,193,337` bytes, SHA-256 `461c9387...`); prepared `7,556` PatchCore images (VisA `5,016` across 5 profiles + BTAD `2,540` across 3 profiles), `926` derived VisA YOLO images (`839/34/53` split), `13,361` raw images total. Plastic Shampoo Bottle remains `BLOCKED_CLOUDFLARE_GATED_DOWNLOAD` with `0` local images.
+- **Backend & Tests**: Strengthened governance/readiness integration checks (8 approved PatchCore manifests, no approved YOLO manifests, `patchcore_ready=true`, `yolo_defect_ready=false`, no family `READY`). Full backend suite: **`76 passed, 1 warning in 123.56s`** (`0` failed, `0` skipped); `ai-model` suite: **`15 passed in 48.46s`**. `python -m compileall -q app tests migrations` exit `0`.
+- **OpenAPI & Demo**: Regenerated `backend/openapi.json` (`53` paths, `167` schemas, `298,665` bytes). 12-step local demo (`run_public_demo_e2e.py`) exit `0` with explicitly labeled synthetic fixture (`is_real_dataset=false`, `decision=FAIL`, `quality_score=40.0`, `review_count=1`).
+- **Schema Verification**: Live PostgreSQL `16.16` schema checked: **31 application tables** plus `alembic_version` (`32` public tables total), Alembic head `0006_video_inspection_tables` on both dev and test DBs.
+- **Documentation**: Created `docs/ML_MODEL_DOCUMENTATION.md`, `docs/TEST_REPORT.md`, `docs/KNOWN_LIMITATIONS.md`, `docs/DEMO_GUIDE.md`; reconciled trackers and corrected table-count wording. No `frontend/` source was modified in this verification; live browser E2E and live Supabase remain unverified.
+
+---

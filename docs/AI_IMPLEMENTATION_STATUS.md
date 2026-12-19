@@ -1,33 +1,60 @@
 # AI/ML + Multi-Product + Supabase Integration Status
 
 > **Owner**: Developer 1 — Shoaib Pathan  
-> **Two-Developer Team**: Dev 1 (`Shoaib Pathan` — Backend & AI/ML Integration) · Dev 2 (`Frontend Developer`)  
-> **Completion Method (`17`-Phase Master Execution Plan)**:
-> - **`11 / 17` (`64.7%`)** non-blocked phases implemented and verified locally (`2` audit/verified + `9` code-complete & mock/fixture/Postgres-tested).
-> - **`0 / 6` live GPU-trained / cloud-credential phases** completed (`Phases 7, 9, 10, 14` external model/dataset/Supabase blockers; `Phase 16` live cross-module acceptance blocked; `Phase 17` partial handoff docs completed cleanly).
+> **Two-Developer Team**: Dev 1 (`Shoaib Pathan` — Backend & AI/ML Integration Lead) · Dev 2 (`Frontend Developer`)  
+> **Last Updated**: 2026-12-19  
+> **Summary**: Local backend/database and real CPU model runtime checks pass. Dataset preparation is verified for VisA and BTAD; Plastic Shampoo Bottle is Cloudflare-gated. No defect-specific YOLO checkpoint exists, no family is `READY`, live Supabase is deferred, and live browser/frontend E2E remains unverified. No percentage completion is claimed.
 
 ---
 
-## Phase Status Tracker (Strict Status Taxonomy)
+## 1. Verified Status
 
-Allowed statuses: `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `TESTED_WITH_MOCKS` · `VERIFIED_WITH_REAL_MODEL` · `VERIFIED_WITH_LIVE_SUPABASE` · `BLOCKED` · `DEFERRED`
+- Backend suite: **`76 passed, 1 warning in 123.56s`** (`0` failed, `0` skipped) against isolated PostgreSQL `16.16`.
+- `ai-model` suite: **`15 passed in 48.46s`**.
+- Live schema: Alembic head `0006_video_inspection_tables`; **31 application tables** plus `alembic_version` (`32` public tables total).
+- OpenAPI: `53` paths, `167` schemas, `298,665` bytes.
+- Approved artifacts: `8` PatchCore profile banks; pretrained COCO `yolo26s.pt`/`.onnx` (not a defect model); `WideResNet50-2` layer2+3 ONNX extractor.
+- Datasets: VisA (`CC BY 4.0`) and BTAD (`CC BY-SA 4.0`) verified (`13,361` raw images, `7,556` prepared PatchCore images, `926` derived VisA YOLO images); Plastic Shampoo Bottle blocked (`0` images).
+- Readiness: `electronic_pcbs=LIMITED`, `plastic_products=PROXY_ONLY`, other 4 families `INSUFFICIENT_REFERENCE_DATA`; no `READY` family.
+- Demo: 12-step `run_public_demo_e2e.py` exit `0`, explicitly labeled synthetic fixture/test doubles (`is_real_dataset=false`).
+- Not verified: live browser/frontend E2E, frontend tests/build, live Supabase, defect-specific YOLO training, GPU training, calibrated `mm²`.
 
-| Phase / Task ID | Description | Status | Owner | Dependencies | Key Files Created / Changed | Test Evidence | Remaining Blockers |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `Phase 1` (`AI-01`) | Hardware, Python deps, DB, & repo audit | `IMPLEMENTED` | Dev 1 (Shoaib) | None | Inspected Windows 11 CPU/RAM/CUDA/packages & backend/DB | `inspect_training_environment()`, baseline `60/60` pytest passed | CPU-only (`no CUDA`), `~2.55 GB` RAM free, no `torch`/`ultralytics`/`anomalib` |
-| `Phase 2` (`AI-02`) | Audit existing YOLO/PatchCore adapters & storage | `IMPLEMENTED` | Dev 1 (Shoaib) | `Phase 1` | Audited `backend/app/integrations/ai_model/*` & `services/storage/*` | Verified contracts, storage key safety & `upload_validator` | Single-model paths lacked multi-product isolation & 4-bucket metadata |
-| `Phase 3` (`AI-03`) | Multi-product profiles (6 families + extensible), taxonomy & rollback registry | `TESTED_WITH_MOCKS` | Dev 1 (Shoaib) | `Phase 2` | `ai-model/configs/product_families.yaml`, `ai-model/src/ai_model/{product_profiles,taxonomy,registry}.py`, `ai-model/manifests/model_manifest.template.json` | `ai-model/tests/test_registry_and_profiles.py` (`3 passed`) | None for architecture |
-| `Phase 4` (`AI-04`) | Approved public dataset acquisition (`VisA`, `BTAD`, `Plastic Shampoo Bottle`) & 9-dataset license catalog | `IN_PROGRESS` | Dev 1 (Shoaib) | None | `ai-model/configs/public_datasets_registry.yaml`, `ai-model/scripts/download_approved_datasets.py`, `datasets/raw/` | User approved `VisA` (`152 MB` saved), `BTAD` (`180 MB` saved), `Plastic Shampoo Bottle` (`530f60...` browser-gated) | Finish full archive downloads / Mendeley browser download (`Cf-Mitigated: challenge`) |
-| `Phase 5` (`AI-05`) | Approved split preparation (`prepare_approved.py`), justified mask-to-bbox (`YOLO26s`), & leakage QA | `TESTED_WITH_MOCKS` | Dev 1 (Shoaib) | `Phase 3, 4` | `ai-model/src/ai_model/datasets/{prepare_approved,mask_converter,public_catalog,yolo_validator,patchcore_validator}.py`, `scripts/prepare_approved_datasets.py` | `test_approved_datasets_and_patchcore_wrn.py` + `test_mask_converter_and_coverage.py` + `test_datasets_and_validators.py` (`8` tests pass) | Full extracted archives pending completion |
-| `Phase 6` (`AI-06`) | `YOLO26s` checkpoint (`yolo26s.pt`), config, Colab GPU trainer & ONNX `[1, 300, 6]` pipeline | `TESTED_WITH_MOCKS` | Dev 1 (Shoaib) | `Phase 5` | `weights/pretrained/yolo26s.pt` (`20,422,725` bytes), `configs/yolo26s_train.yaml`, `yolo/trainer.py`, `scripts/colab_train_pipeline.py`, `notebooks/YOLO26s_and_PatchCore_Colab_GPU.ipynb` | Pretrained `yolo26s.pt` SHA-256 verified (`646f8bc...`); `[1, 300, 6]` ONNX decoder & evaluator tested (`15/15`) | Local PyTorch CDN timed out; Colab T4 GPU needed for epoch fine-tuning |
-| `Phase 7` (`AI-07`) | Train & validate real initial YOLO known-defect checkpoint | `BLOCKED` | Dev 1 (Shoaib) | `Phase 4, 6`, GPU/dataset | Weights dir placeholder (`ai-model/weights/.gitkeep`) | Not run (`VERIFIED_WITH_REAL_MODEL` requires dataset + GPU training) | No downloaded dataset; no `torch`/`ultralytics`/GPU |
-| `Phase 8` (`AI-08`) | PatchCore `WideResNet50-2` layer2+layer3 ONNX exporter & NPZ/Anomalib validation->test calibration | `TESTED_WITH_MOCKS` | Dev 1 (Shoaib) | `Phase 5` | `ai-model/src/ai_model/patchcore/{backbone_onnx,memory_bank,evaluator}.py`, `calibration.py`, `feedback.py` | `calibrate_and_evaluate_patchcore_bank` & `WideResNetOnnxFeatureExtractor` checksum/runtime tests (`15/15` pass) | PyTorch R2 wheel download timed out locally; export ONNX in Colab T4 notebook |
-| `Phase 9` (`AI-09`) | Build & approve product-specific real `WideResNet50-2` PatchCore banks | `BLOCKED` | Dev 1 (Shoaib) | `Phase 4, 8` | `ai-model/scripts/colab_train_pipeline.py` (`build-patchcore-all`), `YOLO26s_and_PatchCore_Colab_GPU.ipynb` | Tested cleanly on prepared BTAD/VisA synthetic fixtures | Pending finished `VisA`/`BTAD` downloads & PyTorch/Colab export |
-| `Phase 10` (`AI-10`) | Calibrate production thresholds & publish real evaluation report | `BLOCKED` | Dev 1 (Shoaib) | `Phase 7, 9` | `ai-model/docs/MODEL_EVALUATION_REPORT.md` (structure ready) | Real calibration->test evaluator verified on synthetic fixtures | Blocked on Phase 7 & 9 GPU outputs |
-| `Phase 11` (`AI-11`) | Backend multi-product registry (`YOLO26s` + `WideResNet50-2` PatchCore), evidence overlays & product quality rules | `TESTED_WITH_MOCKS` | Dev 1 (Shoaib) | `Phase 3, 6, 8` | `backend/app/integrations/ai_model/{contracts,registry_bridge,known_defects,anomaly,orchestrator}.py`, `quality_rules/service.py`, `workers/inspection_worker.py`, `reviews.py` (`/feedback-dataset`) | `test_approved_model_registry_integration.py` + `test_multi_product_and_storage_metadata.py` (`PASS`, strict fallback -> `MANUAL_REVIEW`) | Fine-tuned `YOLO26s` ONNX & `WideResNet50-2` artifacts from Colab bundle |
-| `Phase 12` (`AI-12`) | Multi-bucket Supabase Storage (`4` private buckets) & PostgreSQL `0003` metadata | `TESTED_WITH_MOCKS` | Dev 1 (Shoaib) | `Phase 2` | `backend/app/core/config.py`, `.env.example`, `storage/{base,local_storage,supabase_storage}.py`, `models/{product,inspection,report}.py`, `migrations/versions/0003_storage_bucket_metadata.py`, `scripts/setup_supabase_buckets.py` | `test_supabase_multi_bucket_routing_with_mocks` (`PASS`), `0003 (head)` on dev & test DBs | Live `SUPABASE_URL` & `SUPABASE_SERVICE_ROLE_KEY` empty in `backend/.env` |
-| `Phase 13` (`AI-13`) | Integrate `inspection-evidence` (`yolo_annotated.jpg`, `patchcore_anomaly_map.png`) & `inspection-reports` | `TESTED_WITH_MOCKS` | Dev 1 (Shoaib) | `Phase 11, 12` | `products/service.py`, `inspections/service.py`, `workers/{inspection_worker,report_worker}.py` | Verified locally across PostgreSQL + LocalStorage signed URLs (`62/62` pass) | Live cloud bucket roundtrip blocked on credentials |
-| `Phase 14` (`AI-14`) | Real-model + live-Supabase + public-demo & regression QA suites | `BLOCKED` | Dev 1 (Shoaib) | `Phase 7, 9, 12` | `ai-model/tests/*`, `backend/tests/integration/test_{multi_product_and_storage_metadata,public_dataset_demo_and_coverage,approved_model_registry_integration}.py`, `backend/scripts/run_public_demo_e2e.py` | Category A (`15/15`) & Backend/Postgres (`65/65`) passed | Real Colab-trained artifact checks (`Category B`) & live Supabase (`Category C`) blocked externally |
-| `Phase 15` (`AI-15`) | Frontend integration contract, OpenAPI & docs updated | `IMPLEMENTED` | Dev 1 (Shoaib) | `Phase 11` | `backend/openapi.json` (`21` paths, `91` schemas), `docs/backend/API_INTEGRATION.md`, `docs/shared/API_CONTRACT.md` (`v1.3-IMPL`) | OpenAPI generation verified | Dev 2 formal sign-off (`TEAM_APPROVAL_DEV2.md`) remains `PENDING_APPROVAL` |
-| `Phase 16` (`AI-16`) | Full cross-module live acceptance testing | `BLOCKED` | Dev 1 + Dev 2 | `Phase 7, 9, 14, 15` | Pending `frontend/` & trained `ai-model/` | Backend-only E2E passed (`62/62`) | `frontend/` only contains `README.md`; real weights missing |
-| `Phase 17` (`AI-17`) | Documentation, risk log, status & handover report | `IMPLEMENTED` | Dev 1 (Shoaib) | `Phase 15` | `ai-model/README.md`, `ai-model/docs/*`, `docs/SUPABASE_STORAGE_SETUP.md`, `docs/AI_*`, `PROJECT_STATUS.md`, `NEXT_TASKS.md`, `CHANGELOG.md` | All docs aligned to latest verified test runs | Update once real weights / live Supabase run |
+---
+
+## 2. 17-Phase Tracker
+
+Allowed statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTED_WITH_MOCKS`, `VERIFIED_LOCAL`, `BLOCKED`, `DEFERRED`.
+
+| Phase / Task ID | Description | Status | Evidence / Remaining Boundary |
+| :--- | :--- | :--- | :--- |
+| `Phase 1` (`AI-01`) | Hardware, Python deps, DB, repo audit | `VERIFIED_LOCAL` | Python `3.11.9`, PostgreSQL `16.16`, CPU ONNX Runtime `1.22.1` runtime verified; no CUDA GPU required for local inference |
+| `Phase 2` (`AI-02`) | Audit adapters & storage | `VERIFIED_LOCAL` | App adapters, upload validator, local signed storage verified |
+| `Phase 3` (`AI-03`) | Multi-product profiles, taxonomy, rollback registry | `VERIFIED_LOCAL` | 6 families, taxonomy, manifest checksum/isolation tests pass |
+| `Phase 4` (`AI-04`) | Approved public dataset acquisition | `IN_PROGRESS` | VisA and BTAD complete/verified; Plastic Shampoo Bottle `BLOCKED_CLOUDFLARE_GATED_DOWNLOAD` |
+| `Phase 5` (`AI-05`) | Approved splits, mask-to-bbox, leakage QA | `VERIFIED_LOCAL` | `7,556` PatchCore + `926` YOLO images prepared; validators pass; BTAD YOLO skipped (no class labels) |
+| `Phase 6` (`AI-06`) | `YOLO26s` checkpoint, config, trainer & ONNX decoder | `VERIFIED_LOCAL` | Pretrained `yolo26s.pt`/`.onnx` checksums and CPU load/run verified; it is COCO-80, not a defect detector |
+| `Phase 7` (`AI-07`) | Train/validate defect-specific YOLO checkpoint | `BLOCKED` | No defect-specific checkpoint exists; custom YOLO fine-tuning was not performed |
+| `Phase 8` (`AI-08`) | `WideResNet50-2` ONNX exporter & PatchCore calibration/eval | `VERIFIED_LOCAL` | ONNX feature extraction `[784,384]` float32 and validation-only calibration verified |
+| `Phase 9` (`AI-09`) | Build/approve PatchCore banks | `IMPLEMENTED` | 8 approved banks built with bounded CPU settings and verified on real samples; weak recall/FPR on several banks; no family `READY` |
+| `Phase 10` (`AI-10`) | Threshold calibration & evaluation report | `IMPLEMENTED` | Validation-calibrated thresholds and untouched-test metrics recorded in approved manifests and `docs/ML_MODEL_DOCUMENTATION.md` |
+| `Phase 11` (`AI-11`) | Backend registry bridge, evidence & overrides | `IMPLEMENTED` | Registry bridge and orchestrator tested; real approved PatchCore resolution verified in isolated test DB; no public READY-profile promotion |
+| `Phase 12` (`AI-12`) | 4-bucket storage & metadata | `IMPLEMENTED` | Local signed storage verified; Supabase 4-bucket adapter tested with mocks only; live cloud `DEFERRED` |
+| `Phase 13` (`AI-13`) | Inspection evidence/report storage routing | `VERIFIED_LOCAL` | Local evidence and report storage/retrieval verified |
+| `Phase 14` (`AI-14`) | Real-model + live-Supabase + demo QA | `IN_PROGRESS` | Backend suite, `ai-model` suite, real CPU smoke report, and synthetic demo verified; live Supabase and frontend E2E unverified |
+| `Phase 15` (`AI-15`) | Frontend contract, OpenAPI & docs | `VERIFIED_LOCAL` | OpenAPI `53` paths / `167` schemas, current API/frontend docs; Dev 2 formal sign-off remains `PENDING_APPROVAL` |
+| `Phase 16` (`AI-16`) | Full cross-module live acceptance | `BLOCKED` | Frontend source exists but live browser E2E/build/tests were not run; no `READY` family; no defect YOLO |
+| `Phase 17` (`AI-17`) | Documentation, risk log, handover | `VERIFIED_LOCAL` | Required docs and trackers updated with actual observed evidence and limitations |
+
+---
+
+## 3. Documentation Traceability
+
+| Field | Value |
+| :--- | :--- |
+| **Status** | Local AI/ML runtime and datasets verified to the stated limits; external/cloud/frontend items remain |
+| **Location** | `ai-model/`, `backend/app/integrations/ai_model/`, `docs/ML_MODEL_DOCUMENTATION.md`, `docs/DATASET_PROVENANCE.md` |
+| **Verification** | `ai-model` `15 passed in 48.46s`; backend `76 passed, 1 warning in 123.56s`; real CPU inference report; 8 approved manifests |
+| **Evidence** | `ai-model/reports/real_inference_verification.json`, `ai-model/manifests/patchcore-*.json`, `dataset_inventory.json` |
+| **Issues** | No defect YOLO; no READY family; weak metrics on several banks; shampoo blocked; live Supabase/frontend E2E unverified |
+| **Dependencies** | Approved CPU artifacts/datasets on disk; optional approved defect data/training; manual shampoo download; Dev 2 browser verification |
+| **Real vs Mock** | Real CPU/dataset artifacts separated from synthetic demo fixtures/metrics, test doubles, and mocked Supabase routing |

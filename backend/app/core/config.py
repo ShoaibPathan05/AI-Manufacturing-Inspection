@@ -60,8 +60,11 @@ class Settings(BaseSettings):
     SUPABASE_BUCKET_INSPECTION_EVIDENCE: str = "inspection-evidence"
     SUPABASE_BUCKET_INSPECTION_REPORTS: str = "inspection-reports"
     SIGNED_URL_EXPIRE_SECONDS: int = Field(default=900, ge=60, le=86400)
-    MAX_UPLOAD_SIZE_MB: int = Field(default=10, ge=1, le=100)
+    MAX_UPLOAD_SIZE_MB: int = Field(default=10, ge=1, le=250)
     ALLOWED_IMAGE_MIME_TYPES: list[str] | str = "image/jpeg,image/png,image/webp"
+
+    # Optional one-time ML artifact transfer token (disabled when unset)
+    ML_ARTIFACT_SYNC_TOKEN: str | None = None
 
     # AI/ML Integration (consumes Developer 1 ai-model/ artifacts; never fakes outputs)
     AI_MODEL_ROOT: Path = BACKEND_ROOT.parent / "ai-model"
@@ -101,12 +104,14 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", "TEST_DATABASE_URL")
     @classmethod
     def validate_postgres_url(cls, value: str | None) -> str | None:
-        """Reject SQLite URLs and require a PostgreSQL connection scheme."""
+        """Reject SQLite URLs, normalize postgres://, and require a PostgreSQL scheme."""
         if value is None:
             return None
         cleaned = value.strip()
         if not cleaned:
             return None
+        if cleaned.startswith("postgres://"):
+            cleaned = "postgresql+psycopg2://" + cleaned[len("postgres://") :]
         if not cleaned.startswith(("postgresql://", "postgresql+psycopg2://")):
             raise ValueError(
                 "DATABASE_URL must be a PostgreSQL connection string "
@@ -188,6 +193,7 @@ class Settings(BaseSettings):
         "LLM_PROVIDER",
         "LLM_MODEL",
         "LLM_API_KEY",
+        "ML_ARTIFACT_SYNC_TOKEN",
         mode="before",
     )
     @classmethod

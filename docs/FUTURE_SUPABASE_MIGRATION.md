@@ -15,7 +15,7 @@
    - PostgreSQL migration `0003_storage_bucket_metadata` tracks `storage_provider`, `storage_bucket`, `storage_key`, `file_size_bytes`, and `content_type`.
 
 2. **Database (`PostgreSQL 16.16` + `SQLAlchemy 2` + `Alembic`)**:
-   - Current local schema has **32 tables** across migrations `0001_initial_schema` → `0006_video_inspection_tables (head)`; all use UUID primary keys and standard PostgreSQL types (`JSONB`, `UUID`, `DateTime(timezone=True)`), compatible with Supabase PostgreSQL.
+   - Current local schema has **31 application tables plus `alembic_version` (`32` public-schema tables total)** across migrations `0001_initial_schema` → `0006_video_inspection_tables (head)`; all use UUID primary keys and standard PostgreSQL types (`JSONB`, `UUID`, `DateTime(timezone=True)`), compatible with Supabase PostgreSQL.
    - Governance tables (`model_registry`, `model_versions`, `dataset_registry`, `dataset_provenance`, `audit_logs`, `role_permissions`, `system_config`, `storage_objects`, `video_inspections`, `tracked_products`) are additive and portable.
 
 3. **Authentication (`backend/app/core/security.py`, `backend/app/api/v1/endpoints/auth.py`)**:
@@ -34,7 +34,7 @@
 2. **Database Migration**:
    - Point `DATABASE_URL` in `backend/.env` to the Supabase PostgreSQL URI (never commit it).
    - Run `alembic upgrade head` inside `backend/` to apply `0001_initial_schema` through `0006_video_inspection_tables`.
-   - Verify `alembic current` reports `0006_video_inspection_tables (head)` and all 32 tables exist.
+   - Verify `alembic current` reports `0006_video_inspection_tables (head)` and all **31 application tables plus `alembic_version`** exist.
 
 3. **Private Storage Buckets**:
    - Create the 4 private buckets (`inspection-images`, `reference-images`, `inspection-evidence`, `inspection-reports`) using `backend/scripts/setup_supabase_buckets.py`.

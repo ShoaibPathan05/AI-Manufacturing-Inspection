@@ -1,7 +1,7 @@
 # Backend Architecture Specification
 
 > **Owner**: Developer 1 — Shoaib Pathan (Backend, Database & AI/ML Integration Lead)  
-> **Status**: `PREPARATION COMPLETE — NOT YET IMPLEMENTED`  
+> **Status**: `IMPLEMENTED_AND_LOCALLY_VERIFIED` (local backend + PostgreSQL `16.16`; backend `76 passed, 1 warning in 123.56s`; Alembic head `0006_video_inspection_tables`; OpenAPI `53` paths / `167` schemas). Earlier planning statements below remain historical context; Section 9 records current implementation state.  
 > **Primary References**: `Updated_Backend_Developer_Specification.pdf`, `Updated_Frontend_Developer_Specification.pdf`, `docs/shared/API_CONTRACT.md`
 
 ---
@@ -104,7 +104,7 @@ erDiagram
     inspection_reviews ||--o{ feedback_dataset_items : queues
 ```
 
-### Complete Table Inventory (from PDF 2 Section 3)
+### Initial Planning Table Inventory (PDF 2 Section 3 baseline)
 1. `factories` — `id` (UUID PK), `name`, `settings` (JSONB), `created_at`
 2. `users` — `id` (UUID PK), `factory_id` (FK nullable if single-tenant demo, indexed for scoping), `name`, `email`, `role`, `active`
 3. `products` — `id` (UUID PK), `factory_id`, `product_code`, `name`, `category`, `description`, `inspection_criteria` (JSONB), `reference_profile_status` (`not_ready|building|ready|failed`), `active`, `created_at`, `updated_at`; **Unique constraint on `(factory_id, product_code)`**
@@ -190,3 +190,26 @@ stateDiagram-v2
 | `backend/migrations/` | Alembic scripts | `env.py` and versioned schema migrations | Dev 1 (Shoaib) | Phase 6 |
 | `backend/storage/` | Local dev storage | Safe local fallback directory (gitignored binaries) | Dev 1 (Shoaib) | Phase 10 |
 | `backend/tests/` | Backend tests | `unit/`, `integration/`, `ml/` adapter tests | Dev 1 (Shoaib) | Phase 23–24 |
+
+---
+
+## 9. Current Implementation Snapshot (2026-12-19)
+
+- **Schema**: Live PostgreSQL `16.16` dev and test DBs both run Alembic head `0006_video_inspection_tables` (`0001`–`0006` linear chain) with **31 application tables plus `alembic_version` = 32 public-schema tables**. The historical baseline above listed the initial 16 tables; later additive migrations added RBAC/governance/registry tables, storage metadata, and video inspection tables. Full inventory: [../DATABASE_DOCUMENTATION.md](../DATABASE_DOCUMENTATION.md).
+- **API**: `backend/openapi.json` exported from the live FastAPI app contains `53` paths and `167` component schemas (`298,665` bytes). Route groups include auth/RBAC, users, products/reference images, batches, inspections/reviews/root-cause/prediction, dashboard/analytics, reports, video inspections, product families, models/health/readiness/versions/profiles, datasets/coverage/provenance, demo samples, admin system-health/users/audit/config/models/registries-sync, and local signed storage. Reference: [../API_DOCUMENTATION.md](../API_DOCUMENTATION.md).
+- **Auth/Storage**: `AUTH_MODE=demo` and `AUTH_MODE=jwt` verified; `demo` intentionally returns `404` for `/auth/register`, `/auth/login`, `/auth/logout` while `/auth/me`, `/auth/roles`, `/auth/token` remain available. `STORAGE_BACKEND=local` is active; live Supabase is deferred/unverified.
+- **AI Integration**: `backend/app/integrations/ai_model/` orchestrates independent known-defect and unknown-anomaly channels without mixing scores. Local CPU runtime verified with pretrained COCO `yolo26s` (not a defect model) and 8 approved, profile-isolated PatchCore memory banks. Live health is `overall_status=partial`, `patchcore_ready=true`, `yolo_defect_ready=false`; readiness is `electronic_pcbs=LIMITED`, `plastic_products=PROXY_ONLY`, other families `INSUFFICIENT_REFERENCE_DATA`; no family is `READY`.
+- **Evidence**: Backend suite `76 passed, 1 warning in 123.56s`; `ai-model` suite `15 passed in 48.46s`; 12-step demo exit `0` using explicitly labeled synthetic fixtures/test doubles; real CPU inference report [`ai-model/reports/real_inference_verification.json`](../../ai-model/reports/real_inference_verification.json); tests record in [../TEST_REPORT.md](../TEST_REPORT.md).
+- **Frontend boundary**: Source is present in `frontend/` (React/Vite/TS, API client, Vitest files), but live browser E2E, frontend tests, and build were not executed in this verification. Developer 2 formal sign-off remains `PENDING_APPROVAL`.
+
+### Documentation Traceability
+
+| Field | Value |
+| :--- | :--- |
+| **Status** | Backend architecture implemented and locally verified; Supabase deferred, no `READY` family, live frontend E2E unverified |
+| **Location** | `backend/`, `backend/migrations/`, `backend/app/`, `docs/backend/` |
+| **Verification** | Backend `76 passed, 1 warning in 123.56s`; live schema `0006_video_inspection_tables`; OpenAPI `53` paths / `167` schemas; demo exit `0` |
+| **Evidence** | [`backend/openapi.json`](../../backend/openapi.json), [`docs/DATABASE_DOCUMENTATION.md`](../DATABASE_DOCUMENTATION.md), [`docs/TEST_REPORT.md`](../TEST_REPORT.md), manifests under `ai-model/manifests/` |
+| **Issues** | No defect-specific YOLO; no family `READY`; no public READY-profile promotion; live Supabase and live frontend E2E unverified |
+| **Dependencies** | PostgreSQL `16.16`, Python `3.11.9`, local `.env`, approved CPU artifacts, optional future Supabase credentials, Dev 2 frontend verification |
+| **Real vs Mock** | Real PostgreSQL/HTTP/integration tests and CPU artifacts are separated from synthetic demo fixtures, test doubles, and mocked Supabase routing |

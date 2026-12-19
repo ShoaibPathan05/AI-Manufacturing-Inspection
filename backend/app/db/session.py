@@ -23,6 +23,8 @@ def create_postgres_engine(database_url: str | None = None) -> Engine:
     """Create a pooled SQLAlchemy 2.x engine strictly for PostgreSQL."""
     settings = get_settings()
     url = database_url or settings.effective_database_url
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg2://" + url[len("postgres://") :]
     if not url.startswith(("postgresql://", "postgresql+psycopg2://")):
         raise ValueError(
             "Invalid database URL: only PostgreSQL (psycopg2) connections are permitted."

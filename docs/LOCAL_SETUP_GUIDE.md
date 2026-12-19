@@ -43,7 +43,7 @@ alembic current
 python -m app.db.seed
 ```
 
-Verified state: Alembic head `0006_video_inspection_tables`, 32 PostgreSQL tables, 1 factory, 2 seeded demo users, 4 products (dev DB only; test DB is isolated).
+Verified state: Alembic head `0006_video_inspection_tables`, **`31` application tables plus `alembic_version` (`32` public-schema tables total)**, 1 factory, 2 seeded demo users, 4 products (dev DB only; test DB is isolated).
 
 ---
 
@@ -145,10 +145,12 @@ Test DB safety: `backend/tests/conftest.py` loads only non-secret `DATABASE_URL`
 
 ```powershell
 cd backend
+$env:APP_ENV = "test"
+$env:PYTHONPATH = "."
 python scripts/run_public_demo_e2e.py
 ```
 
-This 12-step TestClient demo runs against `manufacturing_inspection_test` (cleans up its own factory rows) and labels synthetic fixtures and model test doubles explicitly as non-real. Real approved-model inference evidence is produced separately by `ai-model/scripts/verify_real_inference.py` and recorded in `TEST_REPORT.md`.
+This 12-step TestClient demo runs against `manufacturing_inspection_test` (cleans up its own factory rows) and labels synthetic fixtures and model test doubles explicitly as non-real. Verified observed output includes `product_families_count=6`, `selected_family=electronic_pcbs`, `sample_origin=synthetic_demo_fixture`, `is_real_dataset=false`, `decision=FAIL`, `quality_score=40.0`, `yolo_evidence_bytes=14601`, `patchcore_heatmap_bytes=187`, `pdf_bytes=17407`, `review_count=1`. Real approved-model inference evidence is produced separately by `ai-model/scripts/verify_real_inference.py` and recorded in [`TEST_REPORT.md`](TEST_REPORT.md).
 
 ---
 

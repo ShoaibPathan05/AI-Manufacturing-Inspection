@@ -43,6 +43,8 @@ ai-model/manifests/*.json
 
 # Local Uploads & Generated Reports
 backend/uploads/
+backend/storage/*
+!backend/storage/.gitkeep
 reports/*.pdf
 reports/*.html
 reports/*.json

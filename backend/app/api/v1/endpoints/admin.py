@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
 import uuid
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Form, Header, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 
@@ -22,6 +25,7 @@ from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.core.security import ALLOWED_ROLES, CurrentContext, hash_password
 from app.db.session import check_database_connectivity
+from app.integrations.ai_model import reset_inference_orchestrator
 from app.models.factory import User
 from app.schemas.common import ApiEnvelope, ResponseMeta, build_pagination_meta
 from app.schemas.governance import (
@@ -489,5 +493,86 @@ def sync_registries(
     db.commit()
     return ApiEnvelope(
         data=RegistrySyncOut(model_registry=model_counts, dataset_registry=dataset_counts),
+        meta=ResponseMeta(request_id=request_id),
+    )
+
+
+class ArtifactUploadOut(BaseModel):
+    """Checksum-verified ML artifact upload confirmation."""
+
+    relative_path: str
+    size_bytes: int
+    sha256: str
+
+
+@router.post(
+    "/ml-artifacts",
+    response_model=ApiEnvelope[ArtifactUploadOut],
+    summary="Transfer a gitignored ML artifact onto persistent storage (token-gated, disabled when unset)",
+)
+async def upload_ml_artifact(
+    request_id: RequestIdDep,
+    relative_path: Annotated[str, Form()],
+    expected_sha256: Annotated[str, Form()],
+    file: Annotated[UploadFile, File()],
+    x_deploy_token: Annotated[str | None, Header(alias="X-Deploy-Token")] = None,
+) -> ApiEnvelope[ArtifactUploadOut]:
+    cfg = get_settings()
+    configured_token = cfg.ML_ARTIFACT_SYNC_TOKEN
+    if not configured_token:
+        raise AppError(
+            status_code=404,
+            code="NOT_FOUND",
+            message="ML artifact sync endpoint is disabled.",
+        )
+    if not x_deploy_token or not hmac.compare_digest(x_deploy_token, configured_token):
+        raise AppError(
+            status_code=401,
+            code="UNAUTHORIZED",
+            message="Invalid or missing X-Deploy-Token.",
+        )
+
+    cleaned_rel = relative_path.strip().replace("\\", "/").lstrip("/")
+    if (
+        not cleaned_rel
+        or ".." in cleaned_rel.split("/")
+        or not cleaned_rel.startswith(("weights/", "patchcore_artifacts/", "manifests/"))
+    ):
+        raise AppError(
+            status_code=422,
+            code="VALIDATION_ERROR",
+            message="relative_path must be scoped under weights/, patchcore_artifacts/, or manifests/.",
+        )
+
+    ai_root = cfg.AI_MODEL_ROOT.resolve()
+    dest = (ai_root / cleaned_rel).resolve()
+    if ai_root != dest and ai_root not in dest.parents:
+        raise AppError(
+            status_code=422,
+            code="VALIDATION_ERROR",
+            message="Invalid destination path.",
+        )
+
+    raw_bytes = await file.read()
+    actual_sha = hashlib.sha256(raw_bytes).hexdigest().lower()
+    if actual_sha != expected_sha256.strip().lower():
+        raise AppError(
+            status_code=422,
+            code="CHECKSUM_MISMATCH",
+            message="Uploaded artifact SHA-256 checksum does not match expected_sha256.",
+        )
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp_dest = dest.with_suffix(dest.suffix + ".part")
+    tmp_dest.write_bytes(raw_bytes)
+    tmp_dest.replace(dest)
+    reset_inference_orchestrator()
+
+    return ApiEnvelope(
+        data=ArtifactUploadOut(
+            relative_path=cleaned_rel,
+            size_bytes=len(raw_bytes),
+            sha256=actual_sha,
+        ),
         meta=ResponseMeta(request_id=request_id),
     )

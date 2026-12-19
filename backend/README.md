@@ -1,7 +1,7 @@
 # Backend & Database Service (`backend/`)
 
 > **Owner**: Developer 1 — Shoaib Pathan (Backend, Database & AI/ML Integration Lead)  
-> **Status**: **Backend MVP & Analytics/Reports/Security Implemented & Locally Verified** (`BE-03`–`BE-09`, `BE-11`, `BE-15`–`BE-23`, `BE-25` `VERIFIED`; `60/60` pytest passed against PostgreSQL `16.16` `0002 (head)`; `backend/openapi.json` exported with `17` paths). Live `ai-model/` weights/runtime (`BE-13`/`BE-14`), live cloud Supabase credentials (`BE-10` cloud check), `frontend/` live integration (`BE-24`), and Dev 2 formal contract sign-off (`TEAM_APPROVAL_DEV2.md`) remain pending/blocked externally.  
+> **Status**: **Backend MVP, Governance APIs & Local CPU ML Integration Implemented & Verified** (`76 passed, 1 warning in 123.56s` against PostgreSQL `16.16` `manufacturing_inspection_test`; Alembic head `0006_video_inspection_tables`; `31` application tables + `alembic_version`; `backend/openapi.json` exported with `53` paths / `167` schemas; `ai-model` `15 passed in 48.46s`; 8 approved PatchCore banks CPU-verified). External gaps remain honest: no defect-specific YOLO checkpoint, no family `READY`, live Supabase deferred, live browser/frontend E2E unverified, Dev 2 formal contract sign-off `PENDING_APPROVAL`.  
 > **Primary Specifications**: `Updated_Backend_Developer_Specification.pdf`, `Updated_Frontend_Developer_Specification.pdf`, [../docs/shared/API_CONTRACT.md](../docs/shared/API_CONTRACT.md)
 
 ---
@@ -46,7 +46,7 @@ Detailed diagrams and lifecycle flows are documented in [../docs/backend/BACKEND
 
 ## 4. Folder Organization & Ownership
 
-> **Note**: Unimplemented subpackages are intentionally NOT populated with stub `.py` files; implemented core foundation packages exist and each remaining folder will be created during its assigned implementation phase in [../docs/backend/BACKEND_PLAN.md](../docs/backend/BACKEND_PLAN.md).
+> **Note**: Implemented backend packages exist under `backend/app/`; the table below records folder ownership. Current verified scope and gaps are tracked in [../docs/backend/BACKEND_PROGRESS.md](../docs/backend/BACKEND_PROGRESS.md) and [../docs/TEST_REPORT.md](../docs/TEST_REPORT.md).
 
 | Path | Purpose | Contents | Owner | Phase |
 | :--- | :--- | :--- | :--- | :--- |
@@ -55,7 +55,7 @@ Detailed diagrams and lifecycle flows are documented in [../docs/backend/BACKEND
 | `backend/.env.example` | Backend env template | Safe example variables for DB, storage, CORS, auth, AI | Dev 1 (Shoaib) | Phase 1 (Ready) |
 | `backend/requirements.txt` | Python dependency manifest | Pinned FastAPI, SQLAlchemy, Alembic, ReportLab, pytest, etc. | Dev 1 (Shoaib) | Phase 3 |
 | `backend/alembic.ini` | Alembic CLI config | Migration script location & logging config | Dev 1 (Shoaib) | Phase 6 |
-| `backend/app/` | FastAPI application package | Core config, DB layer, 16 models, schemas, API router, and storage/upload helpers (domain services pending) | Dev 1 (Shoaib) | Phase 3–22 |
+| `backend/app/` | FastAPI application package | Core config/DB models, schemas, repositories, domain services, workers, AI adapters, and API endpoints | Dev 1 (Shoaib) | Implemented |
 | `backend/app/main.py` | ASGI entrypoint | FastAPI app, middleware, CORS, `/health`, `/api/v1` router | Dev 1 (Shoaib) | Phase 7 |
 | `backend/app/api/` | HTTP route layer | `deps.py`, `v1/router.py`, domain `v1/endpoints/*` | Dev 1 (Shoaib) | Phase 7–21 |
 | `backend/app/core/` | Core infra | `config.py`, `logging.py`, `security.py`, `exceptions.py` | Dev 1 (Shoaib) | Phase 3, 7, 22 |
@@ -135,7 +135,7 @@ curl http://localhost:8000/health
 Once the FastAPI server is running:
 - Swagger UI: `http://localhost:8000/docs`
 - ReDoc: `http://localhost:8000/redoc`
-- OpenAPI JSON (live & static): `http://localhost:8000/openapi.json` and [openapi.json](openapi.json) (`17` paths, `82` schemas)
+- OpenAPI JSON (live & static): `http://localhost:8000/openapi.json` and [openapi.json](openapi.json) (`53` paths, `167` schemas, `298,665` bytes)
 - Canonical Contract: [../docs/shared/API_CONTRACT.md](../docs/shared/API_CONTRACT.md)
 
 ---
@@ -146,14 +146,14 @@ Once the FastAPI server is running:
 cd backend
 python -m pytest -v -rs
 ```
-- Unit & offline integration tests run without a live database.
-- Integration, security, ML adapter, and PostgreSQL E2E tests (`BE-23`) run cleanly against `manufacturing_inspection_test` when `TEST_DATABASE_URL` is exported (`60 passed`). SQLite is never used as a fallback.
+- Offline-safe unit tests run without a live database. Full verification uses PostgreSQL `16.16` `manufacturing_inspection_test` (`backend/.env` supplies local URLs; SQLite is never used as a fallback).
+- Latest observed full run: **`76 passed, 1 warning in 123.56s`**, `0` failed, `0` skipped. A separate 12-step synthetic-fixture demo is run from `backend/` with `APP_ENV=test` and `PYTHONPATH=.` via `python scripts/run_public_demo_e2e.py`.
 
 ---
 
 ## 11. AI Model Integration
 
-- Backend integrates with the `ai-model/` pipeline through `backend/app/integrations/ai_model/` (coordinated by Developer 1 — Shoaib Pathan; actual model implementation/behavior requires later technical verification).
+- Backend integrates with the `ai-model/` pipeline through `backend/app/integrations/ai_model/` (coordinated by Developer 1 — Shoaib Pathan). Real local CPU checks verified pretrained COCO `yolo26s.pt`/`yolo26s.onnx` (general object detector, **not** a defect model), `WideResNet50-2` layer2+3 ONNX features, and 8 approved profile-isolated PatchCore memory banks. No defect-specific YOLO checkpoint exists and no product family is `READY`.
 - Known defect confidence (`confidence`), unknown anomaly score (`anomaly_score`), and quality score (`quality_score`) are strictly separated.
 - Missing model outputs remain `null`; physical area (`affected_area_mm2`) remains `null` without verified camera calibration.
 - See [../docs/backend/API_INTEGRATION.md](../docs/backend/API_INTEGRATION.md) for full integration contracts.

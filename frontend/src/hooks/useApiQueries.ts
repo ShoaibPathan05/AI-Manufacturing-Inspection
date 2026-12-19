@@ -4,9 +4,11 @@ import {
   batchesApi,
   dashboardApi,
   inspectionsApi,
+  modelsApi,
   productsApi,
   reportsApi,
   settingsApi,
+  videosApi,
 } from '@/lib/api';
 import type {
   CreateBatchPayload,
@@ -42,6 +44,9 @@ export const QUERY_KEYS = {
   rootCause: (inspectionId: string) => ['inspections', inspectionId, 'root-cause'] as const,
   qualityRules: ['settings', 'quality-rules'] as const,
   reportDetail: (reportId: string) => ['reports', reportId] as const,
+  modelReadiness: ['models', 'readiness'] as const,
+  videos: (params?: { page?: number; page_size?: number }) => ['videos', params] as const,
+  videoDetail: (videoId: string) => ['videos', videoId] as const,
 };
 
 export function useDashboardOverview() {
@@ -281,5 +286,32 @@ export function useUpdateQualityRules() {
 export function useRequestReport() {
   return useMutation({
     mutationFn: (payload: ReportRequestPayload) => reportsApi.request(payload),
+  });
+}
+
+export function useModelReadiness() {
+  return useQuery({
+    queryKey: QUERY_KEYS.modelReadiness,
+    queryFn: () => modelsApi.getReadiness(),
+    retry: 0,
+    staleTime: 60_000,
+  });
+}
+
+export function useVideos(params?: { page?: number; page_size?: number }) {
+  return useQuery({
+    queryKey: QUERY_KEYS.videos(params),
+    queryFn: () => videosApi.list(params),
+    retry: 0,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useVideoDetail(videoId: string | null | undefined) {
+  return useQuery({
+    queryKey: QUERY_KEYS.videoDetail(videoId ?? ''),
+    queryFn: ({ signal }) => videosApi.getById(videoId!, signal),
+    enabled: Boolean(videoId),
+    retry: 0,
   });
 }

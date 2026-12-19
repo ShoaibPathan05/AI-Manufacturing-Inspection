@@ -104,9 +104,18 @@ async function tryBackendAuth(
   }
 
   const data = body?.data ?? body;
-  if (data?.user?.user_id) {
+  const rawUser = data?.user ?? (data?.user_id ? data : null);
+  if (rawUser?.user_id) {
+    const normalizedUser: AuthUser = {
+      user_id: String(rawUser.user_id),
+      name: String(rawUser.name ?? rawUser.email ?? 'Operator'),
+      email: String(rawUser.email ?? ''),
+      role: (rawUser.role as UserRole) ?? 'operator',
+      factory_name: String(rawUser.factory_name ?? 'Inspectra Manufacturing'),
+      station_label: String(rawUser.station_label ?? 'Quality Station'),
+    };
     return {
-      user: data.user as AuthUser,
+      user: normalizedUser,
       access_token: typeof data.access_token === 'string' ? data.access_token : undefined,
     };
   }

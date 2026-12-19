@@ -107,7 +107,9 @@ export function DashboardPage() {
       key: 'defects',
       header: 'Defects',
       render: (row) => (
-        <span className="font-mono text-xs text-secondary">{row.defects.length}</span>
+        <span className="font-mono text-xs text-secondary">
+          {(row as { defect_count?: number }).defect_count ?? row.defects?.length ?? 0}
+        </span>
       ),
     },
     {

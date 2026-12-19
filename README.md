@@ -41,17 +41,17 @@ See [06_FEATURES.md](docs/06_FEATURES.md) for the complete breakdown of MVP, Imp
 
 ---
 
-## 4. Technology Stack (`PROPOSED`)
+## 4. Technology Stack (Verified Local Implementation)
 
-> **Note**: All technologies below are **PROPOSED** pending team confirmation and environment verification. See [04_TECH_STACK.md](docs/04_TECH_STACK.md) for alternatives and evaluation criteria.
+> **Note**: Earlier `PROPOSED` comparisons were superseded by local implementation and verification. Setup steps are in [docs/LOCAL_SETUP_GUIDE.md](docs/LOCAL_SETUP_GUIDE.md). Live Supabase remains deferred/disabled.
 
-| Layer | Proposed Options | Owner | Status |
+| Layer | Implemented Stack | Owner | Status |
 | :--- | :--- | :--- | :--- |
-| **AI / ML Integration** | Python, PyTorch, Ultralytics YOLOv8 / Anomalib PatchCore / OpenCV (coordinated by Dev 1; actual model behavior unverified) | Developer 1 (Shoaib Pathan) | `PROPOSED` |
-| **Backend & API** | FastAPI (Python) | Developer 1 (Shoaib Pathan) | `PROPOSED` |
-| **Database** | PostgreSQL (`16.16` local + Alembic) | Developer 1 (Shoaib Pathan) | `PROPOSED` |
-| **Frontend** | React (Vite) + Tailwind CSS, or Next.js | Developer 2 (Frontend) | `PROPOSED` |
-| **Reporting** | ReportLab PDF + storage signed download URL (`BACKEND` + `FRONTEND` viewer) | Developer 1 & 2 | `PROPOSED` |
+| **AI / ML Integration** | Python `3.11.9`, ONNX Runtime `1.22.1` CPU, `WideResNet50-2` layer2+3 ONNX + PatchCore NPZ banks; pretrained `yolo26s.pt`/`.onnx` (COCO-80, not a defect model) | Developer 1 (Shoaib Pathan) | `VERIFIED_LOCAL_CPU` (8 approved PatchCore banks; no defect YOLO; no `READY` family) |
+| **Backend & API** | FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, Uvicorn | Developer 1 (Shoaib Pathan) | `VERIFIED_LOCAL` (`76 passed, 1 warning in 123.56s`; OpenAPI `53` paths / `167` schemas) |
+| **Database** | PostgreSQL `16.16` local dev + test DBs; Alembic head `0006_video_inspection_tables` | Developer 1 (Shoaib Pathan) | `VERIFIED_LOCAL` (`31` application tables + `alembic_version`) |
+| **Storage / Reporting** | Local filesystem storage with signed URLs; ReportLab PDF (`%PDF-`) | Developer 1 (Shoaib Pathan) | `VERIFIED_LOCAL`; Supabase adapter deferred/unverified live |
+| **Frontend** | React + Vite + TypeScript source with API integration and Vitest test files present under `frontend/` | Developer 2 (Frontend Developer) | `SOURCE_PRESENT`; live browser E2E, frontend tests, and build were not executed in this verification |
 
 ---
 
@@ -93,13 +93,14 @@ AI-Manufacturing-Inspection/
 
 ## 7. Development Setup Instructions
 
-> Application code has not been initialized yet; setup commands below reflect the planned setup workflow documented in [16_DEPLOYMENT.md](docs/16_DEPLOYMENT.md).
+> Application code is implemented locally in `backend/` and `ai-model/`, and frontend source is present in `frontend/`. Follow [docs/LOCAL_SETUP_GUIDE.md](docs/LOCAL_SETUP_GUIDE.md) for exact verified setup commands. Historical deployment options are in [docs/16_DEPLOYMENT.md](docs/16_DEPLOYMENT.md).
 
 1. Clone the repository and open `AI-Manufacturing-Inspection/` as your workspace root.
-2. Copy `.env.example` to `.env` and fill in local environment variables once finalized.
-3. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), and [NEXT_TASKS.md](NEXT_TASKS.md).
-4. Review role-specific roadmaps:
-   - Developer 1 (Shoaib Pathan): [docs/backend/BACKEND_PLAN.md](docs/backend/BACKEND_PLAN.md) & AI/ML reference [docs/ai-ml/AI_ML_PLAN.md](docs/ai-ml/AI_ML_PLAN.md)
+2. Configure local `backend/.env` from `backend/.env.example` (never commit `.env`), start PostgreSQL, and run `alembic upgrade head`.
+3. Install backend `backend/requirements.txt` and set up `ai-model/.venv` per the local setup guide.
+4. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), and [NEXT_TASKS.md](NEXT_TASKS.md).
+5. Review role-specific roadmaps:
+   - Developer 1 (Shoaib Pathan): [docs/backend/BACKEND_PLAN.md](docs/backend/BACKEND_PLAN.md) & [docs/ML_MODEL_DOCUMENTATION.md](docs/ML_MODEL_DOCUMENTATION.md)
    - Developer 2 (Frontend Developer): [docs/frontend/FRONTEND_PLAN.md](docs/frontend/FRONTEND_PLAN.md)
 
 ---
@@ -112,4 +113,8 @@ AI-Manufacturing-Inspection/
 - [05_SYSTEM_ARCHITECTURE.md](docs/05_SYSTEM_ARCHITECTURE.md) — End-to-end architecture & data flow
 - [07_TEAM_TASK_TRACKER.md](docs/07_TEAM_TASK_TRACKER.md) — 2-developer task allocation
 - [09_API_DOCUMENTATION.md](docs/09_API_DOCUMENTATION.md) — Proposed REST API contracts
-- [17_FINAL_DEMO.md](docs/17_FINAL_DEMO.md) — Planned end-to-end demo script
+- [17_FINAL_DEMO.md](docs/17_FINAL_DEMO.md) — Demo planning notes
+- [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) — Verified local demo runbook and honest evidence boundaries
+- [docs/ML_MODEL_DOCUMENTATION.md](docs/ML_MODEL_DOCUMENTATION.md) — Approved CPU model artifacts, metrics, and readiness
+- [docs/TEST_REPORT.md](docs/TEST_REPORT.md) — Observed test results and evidence
+- [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) — Active limitations and non-claims

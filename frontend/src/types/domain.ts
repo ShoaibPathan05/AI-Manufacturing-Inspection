@@ -152,6 +152,7 @@ export interface Inspection {
   quality_rule_version?: string | null;
   score_breakdown?: ScoreBreakdownItem[] | null;
   defects: Defect[];
+  defect_count?: number;
   model_summary?: ModelSummary | null;
   image_url?: string | null;
   image_storage_uri?: string | null;
@@ -360,16 +361,19 @@ export interface RootCauseAnalysis {
 }
 
 export interface ReportRequestPayload {
+  report_type?: 'inspection' | 'summary';
   date_from?: string;
   date_to?: string;
   product_id?: string;
   batch_id?: string;
   production_line_id?: string;
   inspection_id?: string;
+  decision?: Decision;
 }
 
 export interface ReportRecord {
   report_id: string;
+  report_type?: 'inspection' | 'summary' | string;
   status: 'queued' | 'processing' | 'completed' | 'failed';
   download_url: string | null;
   error_message?: string | null;
@@ -396,4 +400,113 @@ export interface QualityRules {
   default_batch_code?: string;
   updated_at?: string;
   updated_by?: string | null;
+}
+
+export interface FamilyReadinessRecord {
+  family_id: string;
+  display_name: string;
+  coverage_status: string;
+  yolo_readiness: string;
+  patchcore_readiness: string;
+  local_image_count: number;
+  limitations: string[];
+}
+
+export type BackendVideoStatus =
+  | 'UPLOADED'
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'PARTIALLY_COMPLETED'
+  | 'FAILED';
+
+export interface VideoUploadResult {
+  video_id: string;
+  status: BackendVideoStatus;
+  original_filename: string;
+  content_type: string;
+  file_size_bytes: number;
+  width: number | null;
+  height: number | null;
+  fps: number | null;
+  total_frames: number | null;
+  duration_seconds: number | null;
+  product_family: string;
+  status_url: string;
+  start_url: string;
+  created_at: string;
+}
+
+export interface VideoStartResult {
+  video_id: string;
+  status: BackendVideoStatus;
+  progress_percent: number;
+  status_url: string;
+}
+
+export interface TrackedProductRecord {
+  id: string;
+  tracking_label: string;
+  inspection_id: string | null;
+  first_timestamp_sec: number;
+  last_timestamp_sec: number;
+  best_frame_index: number;
+  best_timestamp_sec: number;
+  best_frame_sharpness: number | null;
+  bbox: { x: number; y: number; width: number; height: number } | null;
+  product_family: string;
+  detection_confidence: number | null;
+  tracking_status: string;
+  quality_score: number | null;
+  anomaly_score: number | null;
+  decision: Decision;
+  severity: Severity | null;
+  explanation: string;
+  scoring_breakdown: Record<string, unknown>;
+  model_info: Record<string, unknown>;
+  crop_image_url: string | null;
+  annotated_image_url: string | null;
+  heatmap_image_url: string | null;
+  created_at: string;
+}
+
+export interface VideoInspectionSummary {
+  video_id: string;
+  status: BackendVideoStatus;
+  progress_percent: number;
+  original_filename: string;
+  product_family: string;
+  product_id: string | null;
+  batch_id: string | null;
+  duration_seconds: number | null;
+  fps: number | null;
+  width: number | null;
+  height: number | null;
+  total_frames: number | null;
+  sampled_frames: number;
+  frames_inspected: number;
+  total_products_detected: number;
+  passed_count: number;
+  failed_count: number;
+  manual_review_count: number;
+  tracking_failures_count: number;
+  report_id: string | null;
+  report_download_url: string | null;
+  error_message: string | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface VideoInspectionDetail extends VideoInspectionSummary {
+  summary: Record<string, unknown>;
+  products: TrackedProductRecord[];
+}
+
+export interface VideoReportRecord {
+  video_id: string;
+  report_id: string | null;
+  status: string;
+  download_url: string | null;
+  summary: Record<string, unknown>;
 }

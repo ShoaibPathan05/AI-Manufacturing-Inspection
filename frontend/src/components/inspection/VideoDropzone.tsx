@@ -7,9 +7,12 @@ const ACCEPTED_VIDEO_TYPES = new Set([
   'video/mp4',
   'video/quicktime',
   'video/webm',
+  'video/x-msvideo',
+  'video/avi',
+  'video/msvideo',
 ]);
-const ACCEPTED_EXTENSIONS = /\.(mp4|mov|webm)$/i;
-const MAX_VIDEO_BYTES = 500 * 1024 * 1024; // 500 MB frontend browser memory ceiling
+const ACCEPTED_EXTENSIONS = /\.(mp4|avi|mov|webm)$/i;
+const MAX_VIDEO_BYTES = 500 * 1024 * 1024; // Max conveyor upload size (backend enforces 250 MB)
 
 export function VideoDropzone({
   disabled = false,
@@ -33,7 +36,7 @@ export function VideoDropzone({
     const hasValidType = ACCEPTED_VIDEO_TYPES.has(file.type) || ACCEPTED_EXTENSIONS.test(file.name);
     if (!hasValidType) {
       setValidationError(
-        `Unsupported file format "${file.name}". Please upload an MP4, MOV, or WebM conveyor video.`,
+        `Unsupported file format "${file.name}". Please upload an MP4, AVI, MOV, or WebM conveyor video.`,
       );
       return;
     }
@@ -94,7 +97,7 @@ export function VideoDropzone({
         <input
           ref={inputRef}
           type="file"
-          accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+          accept="video/mp4,video/x-msvideo,video/avi,video/quicktime,video/webm,.mp4,.avi,.mov,.webm"
           className="sr-only"
           aria-label="Upload conveyor video file"
           disabled={disabled}
@@ -112,8 +115,9 @@ export function VideoDropzone({
           Drop conveyor belt video here
         </h3>
         <p className="mt-1 text-xs text-secondary">
-          Supports MP4, MOV, and WebM formats directly in your browser. Multiple products are
-          automatically detected, tracked without duplicate counting, and cropped for inspection.
+          Supports MP4, AVI, MOV, and WebM formats. Multiple products are automatically detected,
+          tracked without duplicate counting, and evaluated with YOLO + PatchCore on the backend
+          (or browser fallback offline).
         </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">

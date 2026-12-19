@@ -237,12 +237,28 @@ def test_admin_users_audit_config_and_model_availability(
             assert avail_data["health"]["overall_status"] in {"ready", "partial", "not_ready"}
             assert len(avail_data["family_readiness"]) == 6
             assert avail_data["health"]["onnxruntime_installed"] is True
+            assert avail_data["health"]["patchcore_ready"] is True
+            assert avail_data["health"]["yolo_defect_ready"] is False
+            assert len(avail_data["health"]["approved_patchcore_models"]) == 8
+            avail_families = {f["family_id"]: f for f in avail_data["family_readiness"]}
+            assert avail_families["electronic_pcbs"]["readiness_status"] == "LIMITED"
+            assert len(avail_families["electronic_pcbs"]["approved_patchcore_models"]) == 4
+            assert avail_families["plastic_products"]["readiness_status"] == "PROXY_ONLY"
+            assert len(avail_families["plastic_products"]["approved_patchcore_models"]) == 4
+            for fam in avail_families.values():
+                assert fam["readiness_status"] != "READY"
+                assert fam["approved_yolo_models"] == []
 
             sync = client.post("/api/v1/admin/registries/sync", headers=admin_headers)
             assert sync.status_code == 200, sync.text
             sync_data = sync.json()["data"]
             assert "model_registry" in sync_data
             assert "dataset_registry" in sync_data
+            assert (
+                sync_data["model_registry"]["versions_created"]
+                + sync_data["model_registry"]["versions_updated"]
+                == 8
+            )
 
             # Operator login + RBAC denials on admin routes.
             op_login = client.post(
@@ -308,13 +324,25 @@ def test_models_datasets_product_family_readiness_and_report_metadata(
             assert {"pretrained_base", "feature_extractor", "memory_bank"}.issubset(
                 artifact_roles
             )
+            assert hdata["patchcore_ready"] is True
+            assert hdata["yolo_defect_ready"] is False
+            assert len(hdata["approved_patchcore_models"]) == 8
+            assert hdata["approved_yolo_models"] == []
             versions = client.get("/api/v1/models/versions", headers=headers)
             assert versions.status_code == 200
-            assert "versions" in versions.json()["data"]
+            version_list = versions.json()["data"]["versions"]
+            assert len(version_list) == 8
+            assert all(
+                v["model_type"] == "patchcore_anomaly"
+                and v["is_approved_and_verified"]
+                and v["checksum_verified"]
+                and v["runtime_supported"]
+                for v in version_list
+            )
             if hdata["yolo_defect_ready"]:
                 assert any(
                     v["model_type"] == "yolo_known_defect" and v["is_approved_and_verified"]
-                    for v in versions.json()["data"]["versions"]
+                    for v in version_list
                 )
 
             # Per-family profile readiness endpoint.
@@ -331,12 +359,26 @@ def test_models_datasets_product_family_readiness_and_report_metadata(
                 "MANUAL_REVIEW_REQUIRED",
             }
             assert {p["readiness_status"] for p in profile_list}.issubset(allowed_statuses)
+            by_family = {p["family_id"]: p for p in profile_list}
+            assert by_family["electronic_pcbs"]["readiness_status"] == "LIMITED"
+            assert len(by_family["electronic_pcbs"]["approved_patchcore_models"]) == 4
+            assert by_family["plastic_products"]["readiness_status"] == "PROXY_ONLY"
+            assert len(by_family["plastic_products"]["approved_patchcore_models"]) == 4
+            for fam_id in ("metal_components", "automotive_parts", "textile_fabric", "bottles_packaging"):
+                assert by_family[fam_id]["readiness_status"] == "INSUFFICIENT_REFERENCE_DATA"
+                assert by_family[fam_id]["approved_patchcore_models"] == []
+            for fam in profile_list:
+                assert fam["readiness_status"] != "READY"
+                assert fam["approved_yolo_models"] == []
 
             family = client.get(
                 "/api/v1/product-families/electronic_pcbs/readiness", headers=headers
             )
             assert family.status_code == 200
-            assert family.json()["data"]["family_id"] == "electronic_pcbs"
+            family_data = family.json()["data"]
+            assert family_data["family_id"] == "electronic_pcbs"
+            assert family_data["readiness_status"] == "LIMITED"
+            assert "patchcore-visa-pcb1-top-down:v1.0.0" in family_data["approved_patchcore_models"]
             assert (
                 client.get(
                     "/api/v1/product-families/does_not_exist/readiness", headers=headers
