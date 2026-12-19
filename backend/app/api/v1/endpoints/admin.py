@@ -545,8 +545,11 @@ async def upload_ml_artifact(
         )
 
     ai_root = cfg.AI_MODEL_ROOT.resolve()
+    top_subdir = cleaned_rel.split("/", 1)[0]
+    sub_root = (ai_root / top_subdir).resolve()
     dest = (ai_root / cleaned_rel).resolve()
-    if ai_root != dest and ai_root not in dest.parents:
+    allowed_roots = (ai_root, sub_root)
+    if not any(root == dest or root in dest.parents for root in allowed_roots):
         raise AppError(
             status_code=422,
             code="VALIDATION_ERROR",
